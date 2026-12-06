@@ -109,6 +109,16 @@ restart. It does **not** reach already-rendered pages, which are ISR-cached for
   idle use. The site's own services have no memory cap on purpose: a cap set
   too low is an outage of its own. Changing either key **recreates** that
   container, Postgres included — apply it at a quiet hour.
+- **ClickHouse's own system logs are capped by `infra/clickhouse/logs.xml`.**
+  The stock image logs at `trace` into tables with no TTL; `system.text_log`
+  reached 37 GB and filled the data volume on 2026-11-26, and Postgres
+  crash-looped for ten days while every public page still answered 200. If
+  ClickHouse grows again, size it with `SELECT table,
+  formatReadableSize(sum(bytes_on_disk)) FROM system.parts WHERE active GROUP
+  BY table`. On a full disk even `TRUNCATE` fails (it needs 1 MB free, and
+  `text_log` that size exceeds the 3 GB memory cap), so free a little first
+  (`docker builder prune -f`) and drop it with `ALTER TABLE system.text_log
+  DROP PARTITION <yyyymm>`, one month at a time.
 - Disk-usage alerting is meant to come from CheckMK on a separate server
   (owner, 2026-11-01), not from a script on this one.
 

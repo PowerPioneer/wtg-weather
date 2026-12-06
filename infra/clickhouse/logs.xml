@@ -1,0 +1,48 @@
+<!--
+  ClickHouse's own diagnostics, cut down to what a single-tenant Plausible
+  store needs. Mounted into /etc/clickhouse-server/config.d/ by compose.
+
+  Why: the stock image logs at `trace` into system tables that have no TTL.
+  By 2026-11-26 `system.text_log` alone had reached 37 GB (860M rows of
+  Debug/Trace lines since May), with metric_log, trace_log and
+  asynchronous_metric_log adding another 6 GB, against 85 KB of actual
+  Plausible events. That filled the 92 GB data volume Docker's data-root
+  lives on, and Postgres crash-looped for ten days (9,500+ restarts) while
+  every public page still answered 200.
+
+  So: the high-volume tables are removed outright; the few worth having when
+  ClickHouse itself misbehaves keep 30 days. `remove` only stops ClickHouse
+  writing to a table, it does not drop one that already exists.
+-->
+<clickhouse>
+    <logger>
+        <level>warning</level>
+    </logger>
+
+    <text_log remove="remove"/>
+    <trace_log remove="remove"/>
+    <metric_log remove="remove"/>
+    <asynchronous_metric_log remove="remove"/>
+    <query_metric_log remove="remove"/>
+    <query_thread_log remove="remove"/>
+    <query_views_log remove="remove"/>
+    <processors_profile_log remove="remove"/>
+    <opentelemetry_span_log remove="remove"/>
+    <asynchronous_insert_log remove="remove"/>
+    <backup_log remove="remove"/>
+    <s3queue_log remove="remove"/>
+    <blob_storage_log remove="remove"/>
+
+    <query_log>
+        <ttl>event_date + INTERVAL 30 DAY DELETE</ttl>
+    </query_log>
+    <part_log>
+        <ttl>event_date + INTERVAL 30 DAY DELETE</ttl>
+    </part_log>
+    <error_log>
+        <ttl>event_date + INTERVAL 30 DAY DELETE</ttl>
+    </error_log>
+    <crash_log>
+        <ttl>event_date + INTERVAL 30 DAY DELETE</ttl>
+    </crash_log>
+</clickhouse>
