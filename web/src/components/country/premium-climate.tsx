@@ -19,6 +19,24 @@ export const PREMIUM_VARIABLES: readonly { kind: ClimateChartKind; key: PremiumK
 ];
 
 /**
+ * The envelope behind each chart, as the pipeline publishes it: interannual
+ * p10–p90 for snow and sea temperature, the within-month p5–p95 of daily
+ * values for humidity. The heat index is a function of two headlines and has
+ * none.
+ */
+const BAND_KEYS: Partial<Record<PremiumKey, readonly [keyof PremiumClimate, keyof PremiumClimate]>> = {
+  snow: ["snowBandLow", "snowBandHigh"],
+  sst: ["sstBandLow", "sstBandHigh"],
+  humidity: ["humidityBandLow", "humidityBandHigh"],
+};
+
+function bandSeries(data: PremiumClimate, key: keyof PremiumClimate | undefined): Monthly | null {
+  if (!key) return null;
+  const value = data[key];
+  return Array.isArray(value) ? (value as Monthly) : null;
+}
+
+/**
  * The country page's Premium block: four teasers in the static HTML, four
  * charts for a premium visitor.
  *
@@ -75,8 +93,9 @@ export function PremiumClimateBlock({
           if (!series) {
             return <NotPublished key={variable.kind} kind={variable.kind} title={variable.title} countryName={countryName} />;
           }
-          const low = variable.key === "snow" ? data.snowBandLow : variable.key === "sst" ? data.sstBandLow : null;
-          const high = variable.key === "snow" ? data.snowBandHigh : variable.key === "sst" ? data.sstBandHigh : null;
+          const bandKeys = BAND_KEYS[variable.key];
+          const low = bandSeries(data, bandKeys?.[0]);
+          const high = bandSeries(data, bandKeys?.[1]);
           return (
             <ClimateChart
               key={variable.kind}

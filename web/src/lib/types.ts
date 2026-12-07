@@ -73,6 +73,9 @@ export type PremiumClimate = {
   sstBandHigh?: Monthly | null;
   /** % */
   humidity?: Monthly | null;
+  /** Within-month p5/p95 of daily relative humidity, %. */
+  humidityBandLow?: Monthly | null;
+  humidityBandHigh?: Monthly | null;
   /** °C feels-like */
   heat?: Monthly | null;
 };

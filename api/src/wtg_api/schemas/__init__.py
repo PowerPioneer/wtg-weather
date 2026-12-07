@@ -337,7 +337,8 @@ class PremiumClimate(BaseModel):
 
     Every series is optional: a landlocked country has no sea temperature, and
     the pipeline leaves out any series with a hole rather than publishing it.
-    Envelopes exist only for the two variables the tiles carry one for.
+    Envelopes exist for the three variables the tiles carry one for: snow and
+    sea temperature (interannual p10–p90) and humidity (within-month p5–p95).
     """
 
     slug: str
@@ -348,6 +349,8 @@ class PremiumClimate(BaseModel):
     sstBandLow: list[float] | None = None  # noqa: N815
     sstBandHigh: list[float] | None = None  # noqa: N815
     humidity: list[float] | None = None  # %
+    humidityBandLow: list[float] | None = None  # noqa: N815
+    humidityBandHigh: list[float] | None = None  # noqa: N815
     heat: list[float] | None = None  # °C feels-like
 
 

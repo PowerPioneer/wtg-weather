@@ -18,8 +18,8 @@ visitor only. So the tier boundary is still a file boundary, as it is for the
 tiles: nothing the static build reads contains a premium number.
 
 The series are the same ones the premium tiles carry and the map's climate
-panel charts (``SHIPPED_MONTHLY_PREFIXES``: ``snow``/``sst``/``hum``/``heat``
-and the ``sd``/``sst`` p10–p90 envelopes), widened by the same function, so a
+panel charts (``SHIPPED_MONTHLY_PREFIXES``: ``snow``/``sst``/``hum``/``heat``,
+the ``sd``/``sst`` p10–p90 envelopes and the ``rh`` p5–p95 one), widened by the same function, so a
 premium visitor sees one number for a country whether they read it on the map
 or on the page.
 """
@@ -49,11 +49,14 @@ PREMIUM_SERIES: tuple[tuple[str, str], ...] = (
     ("heat", "heat"),
 )
 
-#: Payload key → the envelope's (low, high) source keys. Only the two variables
-#: still aggregated monthly have one; see ``SHIPPED_MONTHLY_PREFIXES``.
+#: Payload key → the envelope's (low, high) source keys, as in
+#: ``SHIPPED_MONTHLY_PREFIXES``. Snow and sea temperature carry an interannual
+#: p10–p90; humidity a within-month p5–p95 of daily values. The heat index has
+#: none: it is a function of two headlines, not a daily series.
 PREMIUM_BANDS: dict[str, tuple[str, str]] = {
     "snow": ("sd_p10", "sd_p90"),
     "sst": ("sst_p10", "sst_p90"),
+    "humidity": ("rh_p5", "rh_p95"),
 }
 
 

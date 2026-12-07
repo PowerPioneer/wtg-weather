@@ -119,6 +119,7 @@ PREMIUM_SOURCE_VARIABLES: tuple[str, ...] = FREE_SOURCE_VARIABLES + (
     "sst",
     "t2m_mean",  # input only: relative humidity needs air temperature
     "d2m_mean",  # input only: and dewpoint
+    "rh",  # band only: daily humidity's p5/p95 (see BAND_ONLY_VARIABLES)
 )
 
 # Source name (what the percentile stage emits) → emitted name (what the tiles
@@ -168,6 +169,15 @@ UNIT_CONVERSIONS: dict[str, Callable[[float], float]] = {
 
 # Read to derive other variables, never emitted themselves.
 INTERMEDIATE_VARIABLES: frozenset[str] = frozenset({"t2m_mean", "d2m_mean"})
+
+# Variables the percentile stage emits only for their within-month envelope.
+# `rh` arrives as daily humidity statistics, but its headline (`hum_<mm>`,
+# `rh_p50_<mm>`) stays the one `_add_derived_humidity_and_heat` computes from
+# the two mean temperatures: admin-2 has no daily rows to take it from, and
+# a headline defined two ways would jump as the map crosses zoom 7. So only
+# the band edges are read from it.
+BAND_ONLY_VARIABLES: frozenset[str] = frozenset({"rh"})
+BAND_STATS: tuple[str, ...] = ("p5", "p95")
 
 # Every statistic either shape can carry. The daily percentiles emit
 # mean/p5/p50/p95; the monthly ones emit p10/p50/p90. Listing the union and
@@ -336,12 +346,15 @@ def widen_percentiles_for_polygon(
         emitted = _emitted_variable(var)
         convert = _converter(var)
 
-        for stat in PERCENTILE_STATS:
+        band_only = emitted in BAND_ONLY_VARIABLES
+        for stat in BAND_STATS if band_only else PERCENTILE_STATS:
             value = getattr(row, stat, None)
             if value is None or value != value:  # NaN check
                 continue
             if emitted not in INTERMEDIATE_VARIABLES:
                 props[f"{emitted}_{stat}_{month_str}"] = convert(float(value))
+        if band_only:
+            continue
 
         # Resolved in HEADLINE_STATS order rather than by whichever statistic
         # happened to come last, so a variable carrying both `mean` and `p50`
@@ -477,6 +490,10 @@ SHIPPED_MONTHLY_PREFIXES: frozenset[str] = frozenset(
         "sun_hours_p95",
         "si10_p5",
         "si10_p95",
+        # Premium: the within-month band of daily relative humidity. Its line
+        # is `hum`, derived from the two mean temperatures, not from this.
+        "rh_p5",
+        "rh_p95",
         # Same role, p10/p90, for the two variables still aggregated monthly —
         # an interannual spread rather than a within-month one. Both are
         # premium-only and neither has a daily series: snow depth and sea

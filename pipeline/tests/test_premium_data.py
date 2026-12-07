@@ -50,7 +50,15 @@ RECORDS = [
 ]
 
 
-def _rows(polygon_id: str, *, snow_m: float | None, sst_k: float | None, t_k: float, dew_k: float) -> list[dict]:
+def _rows(
+    polygon_id: str,
+    *,
+    snow_m: float | None,
+    sst_k: float | None,
+    t_k: float,
+    dew_k: float,
+    humidity_band: tuple[float, float] | None = None,
+) -> list[dict]:
     """Monthly-shaped premium rows (p10/p50/p90) plus the daily-shaped inputs."""
     rows: list[dict] = []
     for month in range(1, 13):
@@ -65,6 +73,12 @@ def _rows(polygon_id: str, *, snow_m: float | None, sst_k: float | None, t_k: fl
         for variable, value in (("t2m_mean", t_k), ("d2m_mean", dew_k), ("t2m_max", t_k + 5)):
             rows.append({"polygon_id": polygon_id, "variable": variable, "month": month,
                          "mean": value, "p50": value, "p5": value - 3, "p95": value + 3})
+        if humidity_band is not None:
+            low, high = humidity_band
+            # The daily humidity row: only its p5/p95 is read. Its mean is set
+            # well away from the derived headline to prove it is not used.
+            rows.append({"polygon_id": polygon_id, "variable": "rh", "month": month,
+                         "mean": 1.0, "p50": 1.0, "p5": low, "p95": high})
     return rows
 
 
@@ -79,14 +93,14 @@ def _build(monkeypatch: pytest.MonkeyPatch, published=("peru", "argentina", "ice
         _Row(polygon_id="ARG-2", iso_a2="AR", geometry=_Geometry(-25.0)),
     ])
     country = pd.DataFrame(
-        _rows("PER", snow_m=0.0, sst_k=293.15, t_k=295.15, dew_k=288.15)
+        _rows("PER", snow_m=0.0, sst_k=293.15, t_k=295.15, dew_k=288.15, humidity_band=(45.0, 85.0))
         # Iceland's row carries no premium inputs at all.
         + [{"polygon_id": "ISL", "variable": "tp_sum", "month": m, "mean": 0.003, "p50": 0.003}
            for m in range(1, 13)]
     )
     admin1 = pd.DataFrame(
-        _rows("ARG-1", snow_m=0.2, sst_k=None, t_k=285.15, dew_k=278.15)
-        + _rows("ARG-2", snow_m=0.4, sst_k=None, t_k=289.15, dew_k=280.15)
+        _rows("ARG-1", snow_m=0.2, sst_k=None, t_k=285.15, dew_k=278.15, humidity_band=(40.0, 80.0))
+        + _rows("ARG-2", snow_m=0.4, sst_k=None, t_k=289.15, dew_k=280.15, humidity_band=(50.0, 90.0))
     )
     return premium_data.build_premium_payloads(
         country_gdf=country_gdf,
@@ -111,8 +125,18 @@ def test_the_premium_four_are_published_in_display_units(monkeypatch: pytest.Mon
 def test_envelopes_come_in_pairs(monkeypatch: pytest.MonkeyPatch) -> None:
     peru = _build(monkeypatch)["peru"]
     assert peru["sstBandLow"][0] < peru["sst"][0] < peru["sstBandHigh"][0]
-    # Humidity and heat have no envelope in the tiles, so none here either.
-    assert "humidityBandLow" not in peru and "heatBandHigh" not in peru
+    # Humidity's band is the daily p5/p95, in %, around the derived headline.
+    assert peru["humidityBandLow"] == [45.0] * 12
+    assert peru["humidityBandHigh"] == [85.0] * 12
+    assert peru["humidityBandLow"][0] < peru["humidity"][0] < peru["humidityBandHigh"][0]
+    # The heat index is a function of two headlines and has no envelope.
+    assert "heatBandLow" not in peru and "heatBandHigh" not in peru
+
+
+def test_a_suppressed_country_gets_the_mean_humidity_band(monkeypatch: pytest.MonkeyPatch) -> None:
+    argentina = _build(monkeypatch)["argentina"]
+    assert argentina["humidityBandLow"][0] == pytest.approx(45.0)
+    assert argentina["humidityBandHigh"][0] == pytest.approx(85.0)
 
 
 def test_a_suppressed_country_gets_the_mean_of_its_regions(monkeypatch: pytest.MonkeyPatch) -> None:

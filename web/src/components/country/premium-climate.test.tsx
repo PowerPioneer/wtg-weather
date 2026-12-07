@@ -32,6 +32,8 @@ const PERU: PremiumClimate = {
   sstBandLow: twelve(18.5),
   sstBandHigh: twelve(21.5),
   humidity: twelve(65),
+  humidityBandLow: twelve(48),
+  humidityBandHigh: twelve(86),
   heat: twelve(27),
 };
 
@@ -67,6 +69,16 @@ describe("PremiumClimateBlock", () => {
     expect(screen.queryByText("Unlock Premium →")).toBeNull();
     expect(screen.queryByText(/is part of the Premium map/)).toBeNull();
     expect(container.querySelectorAll("svg").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("shades humidity's within-month band and leaves heat bare", async () => {
+    entitlement.premium = true;
+    fetchPremiumClimate.mockResolvedValue(PERU);
+    const { container } = render(<PremiumClimateBlock countrySlug="peru" countryName="Peru" />);
+    await waitFor(() => expect(container.querySelector('[data-premium-state="unlocked"]')).not.toBeNull());
+    const chart = (kind: string) => container.querySelector(`[data-chart-kind="${kind}"]`);
+    expect(chart("humidity")?.textContent).toContain("typical range");
+    expect(chart("heat")?.textContent).not.toContain("typical range");
   });
 
   it("says so when a variable has no series for this country", async () => {

@@ -128,6 +128,31 @@ def test_widen_derives_humidity_and_heat_for_premium() -> None:
     assert not any(key.startswith("t2m_mean") for key in props)
 
 
+def test_daily_humidity_contributes_its_band_and_nothing_else() -> None:
+    """`rh` from the percentile stage is read for p5/p95 only.
+
+    The headline stays the one derived from the two mean temperatures, which
+    is what admin-2 (no daily rows) has too — so `hum` cannot change meaning
+    as the map crosses zoom 7, and the band and line are drawn together.
+    """
+    rows = [
+        _row("t2m_mean", 7, 305.15),
+        _row("d2m_mean", 7, 299.15),
+        {"variable": "rh", "month": 7, "mean": 1.0, "p50": 2.0, "p5": 55.0, "p95": 92.0},
+    ]
+    props = widen_percentiles_for_polygon(
+        _percentiles_frame(rows), PREMIUM_SOURCE_VARIABLES
+    )
+    assert props["rh_p5_07"] == 55.0
+    assert props["rh_p95_07"] == 92.0
+    assert 65.0 < props["hum_07"] < 80.0
+    assert props["hum_07"] == props["rh_p50_07"]
+    assert "rh_mean_07" not in props
+    # Free tiles never see it.
+    free = widen_percentiles_for_polygon(_percentiles_frame(rows), FREE_SOURCE_VARIABLES)
+    assert not any(key.startswith("rh") for key in free)
+
+
 def test_heat_index_is_built_on_the_daily_maximum() -> None:
     """Feels-like answers how hot it gets, not how hot it averages.
 
@@ -484,6 +509,7 @@ def test_shipped_prefixes_match_the_web_contract() -> None:
         "tp_p5", "tp_p95",
         "sun_hours_p5", "sun_hours_p95",
         "si10_p5", "si10_p95",
+        "rh_p5", "rh_p95",
         "sd_p10", "sd_p90",
         "sst_p10", "sst_p90",
     }

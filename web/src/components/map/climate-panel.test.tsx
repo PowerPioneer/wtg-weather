@@ -81,6 +81,27 @@ describe("ClimatePanel", () => {
     expect(screen.queryByText("Snow depth")).not.toBeInTheDocument();
   });
 
+  it("shades a premium feature's humidity with its daily band", () => {
+    const { container } = render(
+      <ClimatePanel
+        identity={GEORGIA_IDENTITY}
+        properties={{
+          ...GEORGIA,
+          ...monthly("hum", 60),
+          ...monthly("rh_p5", 40),
+          ...monthly("rh_p95", 85),
+          ...monthly("heat", 20),
+        }}
+        month={4}
+        country={findCountryByIso2("GE")}
+        onClose={vi.fn()}
+      />,
+    );
+    const chart = (kind: string) => container.querySelector(`[data-chart-kind="${kind}"]`);
+    expect(chart("humidity")?.textContent).toContain("typical range");
+    expect(chart("heat")?.textContent).not.toContain("typical range");
+  });
+
   it("shows the advisory level the Safety mode paints", () => {
     // WS-4 bakes a month-less `safety` property into both tiers. Without this
     // the panel charted climate and never mentioned the advisory, so Safety

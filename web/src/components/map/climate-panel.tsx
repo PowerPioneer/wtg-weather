@@ -98,8 +98,11 @@ const CHART_SERIES: readonly {
   { kind: "wind", alias: "w", band: ["si10_p5", "si10_p95"] },
   { kind: "snow", alias: "snow", band: ["sd_p10", "sd_p90"] },
   { kind: "sst", alias: "sst", band: ["sst_p10", "sst_p90"] },
-  // Derived per-month from other variables, so there is no spread to show.
-  { kind: "humidity", alias: "hum" },
+  // The line is derived from the two mean temperatures; the band is the
+  // within-month spread of daily humidity. Admin-2 carries no band, as for
+  // every daily variable, so its chart is a bare line.
+  { kind: "humidity", alias: "hum", band: ["rh_p5", "rh_p95"] },
+  // A function of two headlines, so there is no spread to show.
   { kind: "heat", alias: "heat" },
 ];
 

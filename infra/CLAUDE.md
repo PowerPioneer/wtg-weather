@@ -213,15 +213,20 @@ that dies leaves a `.tmp`, which the next run discards.
 ### Order
 
 ```bash
-# 1. Download. One request per (series, year); `setsid` so it outlives the
-#    SSH session. Resumable — re-running skips whatever is already on disk.
+# 1. Download all seven daily series (the default with no --series):
+#    t2m_max, t2m_min, t2m_mean, tp_sum, si10_mean, d2m_mean, ssrd_sum.
+#    One request per (series, year); `setsid` so it outlives the SSH session.
+#    Resumable — re-running skips whatever is already on disk.
 export PATH=/root/.local/bin:$PATH
 setsid nohup uv run --directory pipeline wtg download era5-daily --years 2016-2025 \
-  --series t2m_min --series tp_sum --series ssrd_sum \
   > /var/log/wtg-era5-daily.log 2>&1 < /dev/null &
 
 # 2. Aggregate, then derive. The coverage matrix is built once and cached.
+#    Two aggregates: monthly means (still the only source for snow and SST)
+#    and the daily statistics. Both are cache hits once written, so a series
+#    downloaded after the daily aggregate needs `--daily --force` to land.
 uv run --directory pipeline wtg process aggregate --level all
+uv run --directory pipeline wtg process aggregate --level all --daily
 uv run --directory pipeline wtg process percentiles --level all
 
 # 3. Fit the sunshine coefficients (optional but wanted; see below).
@@ -287,6 +292,13 @@ Step 4 is the one that looks skippable and is not. The ramp stops were chosen
 against the 24-hour mean; the map now paints the daily maximum, which is warmer
 everywhere and by a different amount in each climate. Skipping it leaves a map
 whose colours are all shifted one bin warm.
+
+Humidity's within-month band (`rh_p5`/`rh_p95`, premium tiles and
+`humidityBandLow`/`High` in the premium bundle) is derived in the percentile
+stage, per day, from `t2m_mean` and `d2m_mean`. A daily aggregate that already
+holds both needs only `wtg process percentiles --level all --force` and steps
+5–6 to ship it, not a re-aggregation. Admin-2 is rolled up to months before
+that stage, so — like every other band — it has none.
 
 Finish by verifying the CDN with a range request against a signed URL and
 comparing `Content-Range`'s total against the on-disk size — that is the check
