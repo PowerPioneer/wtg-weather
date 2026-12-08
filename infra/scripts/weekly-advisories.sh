@@ -139,9 +139,9 @@ changed_payloads="$(printf '%s' "$publish_out" \
 # The API serves this bundle off a read-only mount keyed on file mtime, so it
 # picks the new payloads up with no restart. Already-rendered pages do not:
 # `/[country]` is ISR with a 30-day window, so the running container keeps
-# serving last month's HTML until its render cache is dropped. Recreating is
-# the documented way (infra/CLAUDE.md) and costs a few seconds of 502s through
-# Caddy — worth it when something changed, wasteful every week when nothing did.
+# serving last month's HTML until its render cache is dropped. Dropping it goes
+# through the container's revalidate route (no downtime); recreating is the
+# fallback when REVALIDATE_SECRET is not set, and costs a few seconds of 502s.
 
 # Set to 1 by the block below if the site is left not serving. Does not abort
 # the tile rebuild (see below), but does make the script exit non-zero.
@@ -149,7 +149,15 @@ web_down=0
 
 if [[ "${changed_payloads:-0}" -gt 0 ]]; then
     if command -v docker >/dev/null 2>&1; then
-        log "stage=recreate-web payloads_changed=${changed_payloads}"
+        log "stage=refresh-web payloads_changed=${changed_payloads}"
+        # Preferred: tell the running container to drop its cached renders
+        # (`web/src/app/internal/revalidate/route.ts`). No downtime, and unlike
+        # a recreate it does not fall back to the renders baked into the image
+        # at build time. The request is made from inside the container, where
+        # REVALIDATE_SECRET already lives, so the secret never appears on a
+        # command line. Unset secret → 404 → fall through to the recreate.
+        #
+        # Fallback: recreate.
         # Non-fatal *to the tile rebuild*: the bundle is already published and
         # the API is already serving it, so a failure here must not abort the
         # rebuild below, which is the half that keeps the *map* honest.
@@ -165,14 +173,21 @@ if [[ "${changed_payloads:-0}" -gt 0 ]]; then
         #
         # So: retry once, then verify the container is actually running rather
         # than trusting the exit code, and shout in a greppable way if not.
-        if ! docker compose up -d --force-recreate web; then
+        if docker compose exec -T web node -e '
+            fetch("http://127.0.0.1:3000/internal/revalidate", {
+              method: "POST",
+              headers: { authorization: "Bearer " + (process.env.REVALIDATE_SECRET || "") },
+            }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1));
+        ' >/dev/null 2>&1; then
+            log "stage=revalidate-web ok payloads_changed=${changed_payloads}"
+        elif ! docker compose up -d --force-recreate web; then
             log "WARN: web recreate failed — retrying once in 30s (a dependency may still be coming up)"
             sleep 30
             docker compose up -d web || true
         fi
         web_state="$(docker compose ps --format '{{.State}}' web 2>/dev/null | head -1)"
         if [[ "$web_state" == "running" ]]; then
-            log "stage=recreate-web ok state=running"
+            log "stage=refresh-web ok state=running"
         else
             web_down=1
             note WEB_NOT_RUNNING "The web container is NOT serving after a recreate (state=${web_state:-absent}); every page route returns 502. Triage: docker compose ps web; df -h; docker compose up -d web"

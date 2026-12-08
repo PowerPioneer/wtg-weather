@@ -20,6 +20,39 @@ export function normaliseQuery(text: string): string {
 }
 
 /**
+ * Other names people type for a country, keyed by ISO-2 so a renamed registry
+ * entry cannot orphan them. Already normalised (see {@link normaliseQuery}).
+ * An alias counts as an exact name: "usa" goes straight to the United States.
+ *
+ * Kept to names a traveller would actually type and the registry does not
+ * carry — a common abbreviation, an older or local name, or a constituent
+ * country that has no page of its own. A two-letter alias also beats the
+ * ISO-2 rule, which is why "uk" finds the United Kingdom rather than Ukraine.
+ */
+export const COUNTRY_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  US: ["usa", "us", "america", "united states of america", "the states"],
+  GB: ["uk", "britain", "great britain", "england", "scotland", "wales", "northern ireland"],
+  NL: ["holland", "the netherlands", "nederland"],
+  AE: ["uae", "emirates", "dubai", "abu dhabi"],
+  CZ: ["czechia"],
+  CI: ["cote divoire"],
+  KR: ["korea"],
+  MM: ["burma"],
+  TR: ["turkiye"],
+  CV: ["cabo verde"],
+  SZ: ["swaziland"],
+  MK: ["macedonia"],
+  BS: ["bahamas"],
+  GM: ["gambia"],
+  DE: ["deutschland"],
+  ES: ["espana"],
+};
+
+function aliasHit(country: CountryRef, q: string): boolean {
+  return COUNTRY_ALIASES[country.iso2]?.includes(q) ?? false;
+}
+
+/**
  * Countries matching `query`, best first.
  *
  * Rank, highest first: exact name, exact ISO-2 code, name starts with the
@@ -40,7 +73,7 @@ export function searchCountries(
   for (const country of countries) {
     const name = normaliseQuery(country.name);
     let score = 0;
-    if (name === q) score = 5;
+    if (name === q || aliasHit(country, q)) score = 5;
     else if (q.length === 2 && country.iso2.toLowerCase() === q) score = 4;
     else if (name.startsWith(q)) score = 3;
     else if (name.split(" ").some((word) => word.startsWith(q))) score = 2;
@@ -67,5 +100,5 @@ export function directHit(
 ): CountryRef | null {
   if (matches.length === 1) return matches[0];
   const q = normaliseQuery(query);
-  return matches.find((c) => normaliseQuery(c.name) === q) ?? null;
+  return matches.find((c) => normaliseQuery(c.name) === q || aliasHit(c, q)) ?? null;
 }

@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageFooter, PageHeader } from "@/components/layout";
 import { ScoreBadge } from "@/components/match";
 import { featuredCountries } from "@/lib/featured";
 import { MONTH_NAMES, MONTH_SLUGS } from "@/lib/months";
+import { homeJsonLd, homeMetadata } from "@/lib/seo";
 import { PREMIUM_PRICE_MONTHLY } from "@/components/upgrade";
 
 /**
@@ -29,6 +31,9 @@ import { PREMIUM_PRICE_MONTHLY } from "@/components/upgrade";
  */
 export const revalidate = 86400;
 
+/** Canonical and OG URL; the share image is `app/opengraph-image.tsx`. */
+export const metadata: Metadata = homeMetadata();
+
 export default async function HomePage() {
   // Rendered at build or at revalidation, never per request — so this is the
   // month the cached page was built for, not the visitor's.
@@ -39,6 +44,12 @@ export default async function HomePage() {
   return (
     <>
       <PageHeader activePath="/" />
+      <script
+        type="application/ld+json"
+        // Built from constants only, and serialised through `jsonLd`, which
+        // escapes `<` — see lib/seo.ts.
+        dangerouslySetInnerHTML={{ __html: homeJsonLd() }}
+      />
       <main className="flex-1">
         <section className="border-b border-border bg-surface">
           <div className="mx-auto grid w-full max-w-[1280px] gap-10 px-6 py-16 md:grid-cols-[1.2fr_1fr] md:px-12 md:py-24">
