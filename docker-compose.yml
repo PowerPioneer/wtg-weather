@@ -119,6 +119,10 @@ services:
       SCALEWAY_SECRET_KEY: ${SCALEWAY_SECRET_KEY}
       SCALEWAY_PROJECT_ID: ${SCALEWAY_PROJECT_ID}
       SCALEWAY_EMAIL_REGION: ${SCALEWAY_EMAIL_REGION:-fr-par}
+      # Operator warnings from the host's cron scripts (`jobs.ops_notify`).
+      # Empty = log only. Read by `docker compose run --rm api`, so setting it
+      # needs no recreate of the serving container.
+      OPS_ALERT_EMAIL: ${OPS_ALERT_EMAIL:-}
       GLITCHTIP_DSN: ${GLITCHTIP_DSN_API}
       GLITCHTIP_RELEASE: ${GLITCHTIP_RELEASE}
       ENVIRONMENT: ${APP_ENV:-prod}

@@ -52,8 +52,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <Link href="/terms" className="text-text-muted underline underline-offset-2 hover:text-text">
             Terms
           </Link>
-          <Link href="/status" className="text-text-muted hover:text-text">
-            Status
+          <Link href="/contact" className="text-text-muted underline underline-offset-2 hover:text-text">
+            Contact
           </Link>
         </nav>
       </footer>

@@ -539,7 +539,7 @@ export function scoreShortLabel(score: number): string {
     case "good":
       return "Good";
     case "acceptable":
-      return "Fair";
+      return "Acceptable";
     case "avoid":
       return "Avoid";
   }

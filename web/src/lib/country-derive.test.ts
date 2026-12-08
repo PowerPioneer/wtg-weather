@@ -11,11 +11,17 @@
 
 import { describe, expect, it } from "vitest";
 
-import { estimateMonthScore, monthRank, monthScore } from "./country-derive";
+import {
+  climateMonthScore,
+  countryFailsSafetyLimit,
+  estimateMonthScore,
+  monthRank,
+  monthScore,
+} from "./country-derive";
 import { findCountryData } from "./mock-data";
 import { regionMonthScore } from "./regions";
 import { DEFAULT_PREFERENCES, preferenceScore } from "./scoring";
-import type { CountryData, Monthly } from "./types";
+import type { AdvisoryLevel, CountryData, Monthly } from "./types";
 
 const PERU = findCountryData("peru")!;
 
@@ -115,5 +121,57 @@ describe("regionMonthScore", () => {
         DEFAULT_PREFERENCES,
       ),
     );
+  });
+});
+
+function withLevel(level: AdvisoryLevel | null): Pick<CountryData, "advisories"> {
+  if (level === null) return {};
+  return {
+    advisories: {
+      combined: { level, label: "x" },
+      lastUpdated: "2026-12-06",
+      sources: [],
+    },
+  };
+}
+
+describe("countryFailsSafetyLimit", () => {
+  it("vetoes a level-4 country under the default limit, as the map does", () => {
+    expect(countryFailsSafetyLimit(withLevel(4))).toBe(true);
+  });
+
+  it("passes levels at or under the default limit", () => {
+    expect(countryFailsSafetyLimit(withLevel(3))).toBe(false);
+    expect(countryFailsSafetyLimit(withLevel(1))).toBe(false);
+  });
+
+  it("passes a country no government lists, like an unlisted polygon", () => {
+    expect(countryFailsSafetyLimit(withLevel(null))).toBe(false);
+  });
+
+  it("follows a stricter limit", () => {
+    expect(countryFailsSafetyLimit(withLevel(3), { ...DEFAULT_PREFERENCES, safetyMax: 2 })).toBe(true);
+  });
+});
+
+describe("the safety veto on a country's own verdicts", () => {
+  const level4: CountryData = { ...PERU, ...withLevel(4) } as CountryData;
+
+  it("reads Avoid in every month with data, as the map paints it", () => {
+    for (let i = 0; i < 12; i++) {
+      expect(monthScore(level4, i)).toBe(25);
+    }
+  });
+
+  it("leaves the weather-only score for ordering months", () => {
+    for (let i = 0; i < 12; i++) {
+      expect(climateMonthScore(level4, i)).toBe(monthScore(PERU, i));
+    }
+  });
+
+  it("still ranks a vetoed country's months by their weather", () => {
+    for (let i = 0; i < 12; i++) {
+      expect(monthRank(level4, i)).toBe(monthRank(PERU, i));
+    }
   });
 });

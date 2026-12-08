@@ -147,6 +147,11 @@ class Settings(BaseSettings):
     # second one costs a variable rather than a release.
     scaleway_email_region: str = "fr-par"
     email_from: str = "hello@wheretogoforgreatweather.com"
+    # Where the host's cron jobs send an operator warning (`jobs.ops_notify`):
+    # a stale advisory source, a partial scrape, a web container that did not
+    # come back. Empty means "nobody to tell" — the job logs and exits 0, so an
+    # unset address never fails the cron run that wanted to warn.
+    ops_alert_email: str = ""
 
     paddle_api_key: str = ""
     paddle_sandbox: bool = True

@@ -340,7 +340,12 @@ export function MapExperience({
       ) : null}
 
       {/* Top-left: mode + month pills */}
-      <div className="pointer-events-none absolute left-4 top-4 z-10 flex flex-wrap items-center gap-2">
+      {/*
+        `right-14` keeps the row clear of MapLibre's zoom buttons (top-right):
+        on a phone the row wraps, and without a right edge the month pager
+        wrapped underneath them and its "next" arrow could not be tapped.
+      */}
+      <div className="pointer-events-none absolute left-4 right-14 top-4 z-10 flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"
           size="sm"

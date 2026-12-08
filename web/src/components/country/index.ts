@@ -6,7 +6,7 @@ export { ChartFromMonthly, ClimateGrid } from "./climate-grid";
 export { RegionMonthTable } from "./region-month-table";
 export { SafetySection } from "./safety-section";
 export { RegionAdvisoryNotice } from "./region-advisory-notice";
-export { RelatedCountries } from "./related-countries";
+export { RelatedCountries, recommendableRelated } from "./related-countries";
 export { PlanCta } from "./plan-cta";
 export { MonthHero } from "./month-hero";
 export { MonthStats } from "./month-stats";

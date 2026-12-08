@@ -188,6 +188,20 @@ describe("topCountriesForMonth", () => {
     expect(ranked.map((c) => c.slug)).toEqual(["here"]);
   });
 
+  it("leaves out a country the default safety limit vetoes, as the map does", async () => {
+    publish("calm", "unsafe");
+    getCountry.mockImplementation(async (slug) => {
+      const c = country(slug, IDEAL);
+      return slug === "unsafe"
+        ? { ...c, advisories: { combined: { level: 4, label: "Do not travel" }, lastUpdated: "2026-12-06", sources: [] } }
+        : c;
+    });
+
+    const ranked = await topCountriesForMonth("january");
+
+    expect(ranked.map((c) => c.slug)).toEqual(["calm"]);
+  });
+
   it("carries the month's own figures for display", async () => {
     publish("one");
     getCountry.mockResolvedValue(

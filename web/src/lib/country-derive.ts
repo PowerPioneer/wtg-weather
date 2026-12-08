@@ -12,7 +12,12 @@
  * put the same number on the same month.
  */
 
-import { DEFAULT_PREFERENCES, preferenceScore, type WeatherPreferences } from "./scoring";
+import {
+  DEFAULT_PREFERENCES,
+  failsSafetyLimit,
+  preferenceScore,
+  type WeatherPreferences,
+} from "./scoring";
 import type { CountryData } from "./types";
 
 /**
@@ -35,9 +40,54 @@ export function monthScore(
 ): number | null {
   const c = country.climate;
   return preferenceScore(
+    {
+      t: c.t[monthIdx],
+      tmin: c.tMin[monthIdx],
+      r: c.rDay[monthIdx],
+      s: c.s[monthIdx],
+      // The map's veto, so a page never calls a month "Perfect" for a country
+      // whose own safety panel says "Do not travel" (owner, 2026-12-08). A
+      // country with no advisory passes, like an unlisted polygon.
+      safety: country.advisories?.combined.level ?? null,
+    },
+    prefs,
+  );
+}
+
+/**
+ * {@link monthScore} on weather alone, without the safety veto. Only for
+ * *ordering* a country's months against each other — "which month is its
+ * best" is a weather question, and under the veto every month of a vetoed
+ * country ties at Avoid. Never shown as a verdict.
+ */
+export function climateMonthScore(
+  country: CountryData,
+  monthIdx: number,
+  prefs: WeatherPreferences = DEFAULT_PREFERENCES,
+): number | null {
+  const c = country.climate;
+  return preferenceScore(
     { t: c.t[monthIdx], tmin: c.tMin[monthIdx], r: c.rDay[monthIdx], s: c.s[monthIdx] },
     prefs,
   );
+}
+
+/**
+ * Whether a country's combined advisory is worse than the traveller's safety
+ * limit — the veto `scoreBucket` applies on the map, read from the payload's
+ * `advisories.combined.level` instead of a tile's `safety` property.
+ *
+ * For every surface that *recommends* a country it was not asked about: the
+ * month rankings, the landing page's featured grid, "also consider". Those
+ * used to rank on climate alone, so `/best-weather-in/january` listed Haiti
+ * third while the map painted it "Avoid". A country with no advisory passes,
+ * exactly as an unlisted polygon does on the map.
+ */
+export function countryFailsSafetyLimit(
+  country: Pick<CountryData, "advisories">,
+  prefs: WeatherPreferences = DEFAULT_PREFERENCES,
+): boolean {
+  return failsSafetyLimit(country.advisories?.combined.level, prefs);
 }
 
 /** Same, with `null` flattened to 0 for callers that must render a number. */
@@ -54,10 +104,23 @@ export function estimateMonthScore(country: CountryData, monthIdx: number): numb
  * why the tie-break is part of the contract and not an implementation detail.
  */
 export function monthRank(country: CountryData, monthIdx: number): number {
+  // Weather alone: under the safety veto every month would tie at Avoid.
   const scores = country.climate.t.map((_, i) => ({
     i,
-    score: estimateMonthScore(country, i),
+    score: climateMonthScore(country, i) ?? 0,
   }));
   scores.sort((a, b) => (b.score - a.score) || (a.i - b.i));
   return scores.findIndex((x) => x.i === monthIdx) + 1;
+}
+
+/**
+ * The sentence a page prints where the safety veto, not the weather, decided
+ * its verdict — the page-side twin of the map panel's "above your limit" line,
+ * so an "Avoid" never appears with no visible reason.
+ */
+export function safetyVetoSentence(placeName: string, level: number): string {
+  return (
+    `Travel advisories put ${placeName} at level ${level}, above the default ` +
+    `safety limit, so it reads Avoid whatever the weather does.`
+  );
 }

@@ -60,7 +60,10 @@ export function MagicLinkForm({ defaultEmail = "" }: MagicLinkFormProps) {
   const busy = status === "submitting" || isPending;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3.5">
+    // `method="post"` only matters before hydration (or with JS off): the
+    // browser's default GET would put the address in the URL, and from there
+    // in Caddy's access log. `onSubmit` always runs once React has hydrated.
+    <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-1.5">
         <Label
           htmlFor="auth-email"

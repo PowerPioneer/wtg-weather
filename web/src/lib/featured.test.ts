@@ -156,4 +156,17 @@ describe("featuredCountries", () => {
 
     expect((await featuredCountries(0)).map((c) => c.slug)).toEqual(["peru"]);
   });
+
+  it("never features a country the default safety limit vetoes", async () => {
+    routableCountries.mockResolvedValue(published("peru", "japan"));
+    getCountry.mockImplementation(async (slug: string) => {
+      const c = country(slug);
+      return slug === "japan"
+        ? { ...c, advisories: { combined: { level: 4 as const, label: "Do not travel" }, lastUpdated: "2026-12-06", sources: [] } }
+        : c;
+    });
+    const { featuredCountries } = await load();
+
+    expect((await featuredCountries(0)).map((c) => c.slug)).toEqual(["peru"]);
+  });
 });

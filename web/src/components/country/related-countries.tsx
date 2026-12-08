@@ -1,15 +1,43 @@
 import Link from "next/link";
 import { ScoreBadge } from "@/components/match";
 import { UnitText } from "@/components/units";
-import type { CountryData } from "@/lib/types";
+import { getCountry } from "@/lib/api-client";
+import { countryFailsSafetyLimit } from "@/lib/country-derive";
+import type { CountryData, RelatedCountry } from "@/lib/types";
+
+/**
+ * The related list without the countries whose advisory the default safety
+ * limit vetoes. The list is baked by the pipeline on climate alone, so Thailand
+ * used to suggest Myanmar ("Do not travel") as a Perfect match while the map
+ * painted it Avoid. Each payload is one cached `getCountry`, which the build
+ * already holds; one that cannot be read keeps its card, as before.
+ */
+export async function recommendableRelated(
+  related: readonly RelatedCountry[],
+): Promise<RelatedCountry[]> {
+  const kept = await Promise.all(
+    related.map(async (r) => {
+      const data = await getCountry(r.slug).catch(() => null);
+      return data && countryFailsSafetyLimit(data) ? null : r;
+    }),
+  );
+  return kept.filter((r): r is RelatedCountry => r !== null);
+}
 
 /**
  * "Neighbouring countries" grid — named `related` in the data because the
  * list is curated on climate affinity, not strict geographic adjacency
  * (e.g. Morocco is a legitimate match for Peru's coast).
  */
-export function RelatedCountries({ country }: { country: CountryData }) {
-  if (country.related.length === 0) return null;
+export function RelatedCountries({
+  country,
+  related,
+}: {
+  country: CountryData;
+  /** `country.related` after {@link recommendableRelated}, resolved by the page. */
+  related: readonly RelatedCountry[];
+}) {
+  if (related.length === 0) return null;
   return (
     <section className="border-b border-border bg-surface">
       <div className="mx-auto w-full max-w-[1280px] px-6 py-12 md:px-12">
@@ -22,7 +50,7 @@ export function RelatedCountries({ country }: { country: CountryData }) {
           </h2>
         </div>
         <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
-          {country.related.map((r) => (
+          {related.map((r) => (
             <li key={r.slug}>
               <Link
                 href={`/${r.slug}`}

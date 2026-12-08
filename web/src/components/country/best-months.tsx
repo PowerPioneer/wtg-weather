@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { ScoreBadge } from "@/components/match";
 import { UnitText } from "@/components/units";
+import { countryFailsSafetyLimit, safetyVetoSentence } from "@/lib/country-derive";
 import { MONTH_SLUGS } from "@/lib/months";
+import { BUCKET_SCORES } from "@/lib/scoring";
 import type { CountryData } from "@/lib/types";
 
 /**
@@ -11,6 +13,11 @@ import type { CountryData } from "@/lib/types";
  */
 export function BestMonths({ country }: { country: CountryData }) {
   const items = country.bestMonths.slice(0, 3);
+  // The months are still its best for weather, but their badges follow the
+  // safety veto like every other verdict, with the reason printed once.
+  const vetoLevel = countryFailsSafetyLimit(country)
+    ? (country.advisories?.combined.level ?? null)
+    : null;
 
   return (
     <section className="border-b border-border bg-background">
@@ -23,6 +30,12 @@ export function BestMonths({ country }: { country: CountryData }) {
             <h2 className="mt-1 font-display text-[28px] font-medium leading-[1.2] text-text">
               When {country.name} shines
             </h2>
+            {vetoLevel !== null ? (
+              <p className="mt-2 max-w-[680px] text-[13px] leading-[1.5] text-text-muted">
+                {safetyVetoSentence(country.name, vetoLevel)} These are its best
+                months for weather alone.
+              </p>
+            ) : null}
           </div>
           <Link
             href={`/${country.slug}/${MONTH_SLUGS[0]}`}
@@ -51,7 +64,7 @@ export function BestMonths({ country }: { country: CountryData }) {
                     <span className={primary ? "font-mono text-[11px] uppercase tracking-[0.18em] text-[rgba(247,246,242,0.72)]" : "font-mono text-[11px] uppercase tracking-[0.18em] text-text-muted"}>
                       #{idx + 1} · {country.name}
                     </span>
-                    <ScoreBadge score={best.score} size="sm" />
+                    <ScoreBadge score={vetoLevel !== null ? BUCKET_SCORES[0] : best.score} size="sm" />
                   </div>
                   <div className="font-display text-[30px] font-medium leading-tight">
                     {best.month}

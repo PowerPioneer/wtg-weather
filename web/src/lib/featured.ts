@@ -27,7 +27,7 @@
 
 import { getCountry } from "./api-client";
 import { routableCountries } from "./country-routes";
-import { monthScore } from "./country-derive";
+import { countryFailsSafetyLimit, monthScore } from "./country-derive";
 import { MONTH_NAMES, MONTH_SLUGS, type MonthSlug } from "./months";
 
 /**
@@ -106,6 +106,7 @@ export async function featuredCountries(monthIdx: number): Promise<FeaturedCount
       // returns null on 404 and throws on anything else; both mean "no card".
       const data = await getCountry(slug).catch(() => null);
       if (!data) return null;
+      if (countryFailsSafetyLimit(data)) return null;
       const score = monthScore(data, MONTH_SLUGS.indexOf(month));
       if (score === null) return null;
       const ref = byslug.get(slug)!;

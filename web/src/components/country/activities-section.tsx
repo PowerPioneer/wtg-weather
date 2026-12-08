@@ -93,7 +93,7 @@ export function ActivitiesSection({
       <div className="mx-auto w-full max-w-[1280px] px-6 py-12 md:px-12">
         <div className="mb-6">
           <div className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-text-muted">
-            What&rsquo;s open{isMonthView && monthName ? ` · ${monthName}` : " · year round"}
+            What&rsquo;s open{isMonthView && monthName ? ` · ${monthName}` : " · through the year"}
           </div>
           <h2 className="mt-1 font-display text-[28px] font-medium leading-[1.2] text-text">
             {heading ??

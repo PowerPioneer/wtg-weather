@@ -415,6 +415,16 @@ a `--source all` run that 403s on the US still writes the other five (the CLI
 exits non-zero afterwards, so the cron log shows the failure without losing
 the successful sources).
 
+### It is mailed, not just logged
+
+Since 2026-12-08 `weekly-advisories.sh` mails every `ADVISORY_STALE`,
+`DOWNLOAD_PARTIAL` and `WEB_NOT_RUNNING` it hits, and any non-zero exit, to
+`OPS_ALERT_EMAIL` (`.env`) through the API's own email provider
+(`docker compose run --rm api python -m wtg_api.jobs.ops_notify`). A quiet
+week sends nothing; an unset address logs `ops_notify.skipped` and sends
+nothing. Test it with
+`echo test | docker compose run --rm -T api python -m wtg_api.jobs.ops_notify --subject test`.
+
 ### What it looks like when it is missed
 
 `wtg process advisories` warns, on stdout and through the logger, tagged so it

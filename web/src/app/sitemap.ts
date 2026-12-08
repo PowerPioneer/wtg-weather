@@ -1,17 +1,21 @@
 import type { MetadataRoute } from "next";
 
+import { getCountry } from "@/lib/api-client";
 import { routableCountries } from "@/lib/country-routes";
 import { SITE_URL } from "@/lib/env";
+import { mapPool } from "@/lib/month-ranking";
 import { MONTH_SLUGS } from "@/lib/months";
+import { regionHref } from "@/lib/regions";
 
 type Entry = MetadataRoute.Sitemap[number];
 
 /**
  * Sitemap covering the SEO surface area: static marketing pages, the twelve
- * month-first landing pages, every country, and every (country × month)
- * combination. Admin-1 regions and trip-detail pages aren't listed — they're
- * either dynamic per-user or SSR with a `revalidate` that doesn't need
- * pre-declaration.
+ * month-first landing pages, every country, every (country × month)
+ * combination, and every admin-1 region page (~4,600). The region × month
+ * pages (~55,000) are deliberately not listed yet — the owner's call
+ * (2026-12-08), to see how the region pages index before spending crawl budget
+ * on twelve times as many. Trip pages are per-user and never listed.
  *
  * The legal set (`/privacy`, `/terms`, `/refunds`, `/contact`) is deliberately
  * absent: it is linked from the footer of every page, so crawlers reach it
@@ -93,6 +97,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.6,
       });
     }
+  }
+
+  // Region pages. Their slugs live only in each country's payload, so this
+  // reads every one — cached by `getCountry`'s own revalidation, so a warm
+  // request is ~237 cache hits, and the pool keeps a cold one from firing them
+  // at the API all at once. A payload that cannot be read only costs that
+  // country's regions, never the sitemap.
+  const regionLists = await mapPool(countries, 8, async (country) => {
+    const data = await getCountry(country.slug).catch(() => null);
+    return (data?.regions ?? []).map((r) => `${SITE_URL}/${country.slug}/${regionHref(r)}`);
+  });
+  for (const url of new Set(regionLists.flat())) {
+    urls.push({ url, lastModified: now, changeFrequency: "monthly", priority: 0.5 });
   }
 
   return urls;

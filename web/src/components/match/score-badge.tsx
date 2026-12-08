@@ -30,7 +30,7 @@ export type ScoreBadgeProps = {
   score: number;
   size?: "sm" | "md" | "lg";
   /**
-   * - `short` — "Perfect" / "Good" / "Fair" / "Avoid"
+   * - `short` — "Perfect" / "Good" / "Acceptable" / "Avoid"
    * - `full` — "Perfect match" / "Good option" / "Acceptable" / "Avoid"
    * - `auto` (default) — `short` at `sm`, `full` at `md`/`lg`
    *

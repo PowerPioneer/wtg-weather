@@ -167,7 +167,7 @@ const TIERS: readonly TierEntry[] = [
     features: [
       "Country and admin-1 (state / region) zoom",
       "Climate variables: Temperature, Rainfall, Sunshine, Wind speed",
-      "Safety advisories from the US, UK, Canada, Australia, Germany and the Netherlands (combined view, most-cautious-wins)",
+      "Safety advisories from the US, UK, Canada, Australia, Germany and the Netherlands — the combined view (most-cautious-wins) and how each government rates a destination",
       "Display modes: My Preferences, Temperature, Rainfall, Sunshine, Wind, Safety",
       "10-year climatology with the typical range on every chart — how warm a warm day gets, not just the average",
     ],
@@ -186,7 +186,7 @@ const TIERS: readonly TierEntry[] = [
     subline: "Everything in Free, plus:",
     featuredBullets: [
       "Admin-2 (district) deep zoom",
-      "Per-government advisory breakdown",
+      "Compare two destinations side by side",
       "Email alerts when a destination starts matching",
     ],
     features: [
@@ -195,7 +195,7 @@ const TIERS: readonly TierEntry[] = [
       "Save unlimited trips",
       "Save favourite destinations",
       "Email alerts when a destination starts matching your preferences",
-      "Per-government advisory breakdown view (see how each country rates a destination, not just the combined view)",
+      "Compare two destinations side by side for the month you travel",
     ],
   },
   {
@@ -291,7 +291,7 @@ export function planForTier(id: Tier["id"]): PaddlePlan | null {
 }
 
 export const TRUST_SIGNALS: readonly { title: string; sub: string }[] = [
-  { title: "10-year ERA5 climatology", sub: "ECMWF Reanalysis v5 — the reference climate dataset. Updated monthly." },
+  { title: "10-year ERA5 climatology", sub: "ECMWF Reanalysis v5 — the reference climate dataset. Rebuilt every year from the latest ten complete years." },
   { title: "6 government advisories", sub: "US, UK, Canada, Australia, Germany, the Netherlands — refreshed weekly, source & timestamp on every record." },
   { title: "EU VAT handled by Paddle", sub: "Paddle is our Merchant of Record. Invoices in your country, local currency, legally compliant." },
   { title: "No card details stored", sub: "We never see your card. PCI-DSS handled end-to-end by Paddle." },
@@ -302,7 +302,7 @@ export const TRUST_SIGNALS: readonly { title: string; sub: string }[] = [
 export const PRICING_FAQ: readonly { q: string; a: string }[] = [
   {
     q: `What does the ${PREMIUM_PRICE_MONTHLY} actually unlock?`,
-    a: "Deeper zoom (admin-2 districts, not just countries), four extra variables (snow, sea-surface temperature, heat index, humidity), the per-government breakdown of travel advisories, saved trips, and email alerts.",
+    a: "Deeper zoom (admin-2 districts, not just countries), four extra variables (snow, sea-surface temperature, heat index, humidity), side-by-side comparison of two destinations, saved trips, and email alerts.",
   },
   {
     q: "What is ERA5 and why should I trust it?",
@@ -310,7 +310,7 @@ export const PRICING_FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: "Whose travel advisories are these?",
-    a: "Five governments: United States, United Kingdom, Canada, Australia, Germany. By default we show the most-cautious view (the highest advisory across the five). Premium unlocks the per-government breakdown so you can see where they agree and where they diverge — useful when one government flags a region others don’t.",
+    a: "Six governments: United States, United Kingdom, Canada, Australia, Germany and the Netherlands. The headline is the most-cautious view (the highest advisory across the six), and every country page also shows how each government rates it, so you can see where they agree and where they diverge — useful when one government flags a region others don’t.",
   },
   {
     q: "Can I cancel? How do refunds work?",
