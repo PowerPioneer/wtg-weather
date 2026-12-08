@@ -12,7 +12,12 @@
  * put the same number on the same month.
  */
 
-import { DEFAULT_PREFERENCES, preferenceScore, type WeatherPreferences } from "./scoring";
+import {
+  DEFAULT_PREFERENCES,
+  failsSafetyLimit,
+  preferenceScore,
+  type WeatherPreferences,
+} from "./scoring";
 import type { CountryData } from "./types";
 
 /**
@@ -38,6 +43,24 @@ export function monthScore(
     { t: c.t[monthIdx], tmin: c.tMin[monthIdx], r: c.rDay[monthIdx], s: c.s[monthIdx] },
     prefs,
   );
+}
+
+/**
+ * Whether a country's combined advisory is worse than the traveller's safety
+ * limit — the veto `scoreBucket` applies on the map, read from the payload's
+ * `advisories.combined.level` instead of a tile's `safety` property.
+ *
+ * For every surface that *recommends* a country it was not asked about: the
+ * month rankings, the landing page's featured grid, "also consider". Those
+ * used to rank on climate alone, so `/best-weather-in/january` listed Haiti
+ * third while the map painted it "Avoid". A country with no advisory passes,
+ * exactly as an unlisted polygon does on the map.
+ */
+export function countryFailsSafetyLimit(
+  country: Pick<CountryData, "advisories">,
+  prefs: WeatherPreferences = DEFAULT_PREFERENCES,
+): boolean {
+  return failsSafetyLimit(country.advisories?.combined.level, prefs);
 }
 
 /** Same, with `null` flattened to 0 for callers that must render a number. */

@@ -30,7 +30,7 @@
 
 import { getCountry } from "./api-client";
 import { routableCountries } from "./country-routes";
-import { monthScore } from "./country-derive";
+import { countryFailsSafetyLimit, monthScore } from "./country-derive";
 import { MONTH_NAMES, MONTH_SLUGS, monthIndex, type MonthSlug } from "./months";
 import {
   DEFAULT_PREFERENCES,
@@ -142,6 +142,9 @@ export async function topCountriesForMonth(
     // on 404 and throws otherwise; both mean "not in this ranking".
     const data = await getCountry(ref.slug).catch(() => null);
     if (!data) return null;
+    // A place the map paints "Avoid" for its advisory is not a recommendation,
+    // however good its weather — see `countryFailsSafetyLimit`.
+    if (countryFailsSafetyLimit(data, prefs)) return null;
     const score = monthScore(data, idx, prefs);
     if (score === null) return null;
     return {
@@ -180,7 +183,7 @@ export async function topCountriesForMonth(
 }
 
 /** `Promise.all` with a ceiling on how many run at once. Order is preserved. */
-async function mapPool<T, R>(
+export async function mapPool<T, R>(
   items: readonly T[],
   concurrency: number,
   fn: (item: T) => Promise<R>,

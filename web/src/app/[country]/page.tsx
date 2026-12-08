@@ -11,6 +11,7 @@ import {
   PlanCta,
   RegionMonthTable,
   RelatedCountries,
+  recommendableRelated,
   SafetySection,
 } from "@/components/country";
 import { PageFooter, PageHeader } from "@/components/layout";
@@ -54,6 +55,7 @@ export default async function CountryPage({
   const { country } = await params;
   const data = await getCountry(country);
   if (!data) notFound();
+  const related = await recommendableRelated(data.related);
 
   return (
     <>
@@ -78,7 +80,7 @@ export default async function CountryPage({
         <RegionMonthTable country={data} />
         <SafetySection advisories={data.advisories} countryName={data.name} />
         <MonthAccordion country={data} />
-        <RelatedCountries country={data} />
+        <RelatedCountries country={data} related={related} />
         <PlanCta
           headline={`Plan a trip to ${data.name}.`}
           primaryHref={`/map?country=${data.slug}`}

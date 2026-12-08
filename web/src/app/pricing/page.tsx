@@ -16,7 +16,7 @@ import { canonical } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    `Free forever for country-level climate and combined safety advisories. Consumer Premium at ${PREMIUM_PRICE_MONTHLY} unlocks district-level zoom, four extra variables and the per-government advisory breakdown.`,
+    `Free forever for country-level climate and combined safety advisories. Consumer Premium at ${PREMIUM_PRICE_MONTHLY} unlocks district-level zoom, four extra variables and side-by-side comparison.`,
   alternates: { canonical: canonical("/pricing") },
 };
 

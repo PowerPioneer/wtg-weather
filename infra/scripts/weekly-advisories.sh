@@ -55,6 +55,36 @@ cd "$(dirname "$0")/../.."
 
 command -v "$UV" >/dev/null 2>&1 || fail "uv not on PATH; install with: curl -LsSf https://astral.sh/uv/install.sh | sh"
 
+# ── operator mail ────────────────────────────────────────────────────────
+# Everything this script warns about used to reach only its cron log, which
+# nobody reads until something has been wrong for weeks: a US source gone
+# stale, a partial scrape, a web container that did not come back. On exit —
+# however it exits — mail whatever was noted to OPS_ALERT_EMAIL through the
+# API's own email provider (`wtg_api.jobs.ops_notify`; a no-op when that
+# variable is unset). A quiet, successful week sends nothing.
+CONSOLIDATE_LOG="$(mktemp /tmp/wtg-advisories-consolidate.XXXXXX)"
+OPS_NOTES=()
+OPS_TAGS=()
+note() { OPS_TAGS+=("$1"); shift; OPS_NOTES+=("$*"); }
+ops_report() {
+    local rc=$1 stale
+    stale="$(grep -h 'ADVISORY_STALE' "$CONSOLIDATE_LOG" 2>/dev/null | sort -u || true)"
+    rm -f "$CONSOLIDATE_LOG"
+    [[ -n "$stale" ]] && note ADVISORY_STALE "$stale"
+    [[ "$rc" -ne 0 ]] && note "EXIT_$rc" "weekly-advisories exited $rc. Read /var/log/wtg-advisories.log on the box."
+    [[ "${#OPS_NOTES[@]}" -gt 0 ]] || return 0
+    if ! command -v docker >/dev/null 2>&1; then
+        log "WARN: OPS_NOTIFY_SKIPPED docker not on PATH"
+        return 0
+    fi
+    local subject
+    subject="weekly-advisories: $(printf '%s ' "${OPS_TAGS[@]}" | tr -s ' ' | sed 's/ $//')"
+    printf '%s\n\n' "${OPS_NOTES[@]}" \
+        | docker compose run --rm -T api python -m wtg_api.jobs.ops_notify --subject "$subject" \
+        || log "WARN: OPS_NOTIFY_FAILED — the warning above was not mailed"
+}
+trap 'ops_report $?' EXIT
+
 INDEX="pipeline/data/intermediate/advisories/safety_index.json"
 
 # Hash before and after. The index is byte-stable by construction (sorted
@@ -75,10 +105,13 @@ download_failed=0
 if ! "$UV" run --directory pipeline wtg download advisories --source all; then
     download_failed=1
     log "WARN: DOWNLOAD_PARTIAL — at least one source failed (named above); continuing with the rest"
+    note DOWNLOAD_PARTIAL "At least one government's scrape failed this week; consolidation kept its previous dump."
 fi
 
 log "stage=consolidate"
-"$UV" run --directory pipeline wtg process advisories
+# Teed so `ops_report` can mail any ADVISORY_STALE line; `pipefail` keeps the
+# CLI's own exit status.
+"$UV" run --directory pipeline wtg process advisories 2>&1 | tee "$CONSOLIDATE_LOG"
 
 after="$(index_hash)"
 [[ "$after" != "absent" ]] || fail "consolidation produced no safety index at $INDEX"
@@ -142,6 +175,7 @@ if [[ "${changed_payloads:-0}" -gt 0 ]]; then
             log "stage=recreate-web ok state=running"
         else
             web_down=1
+            note WEB_NOT_RUNNING "The web container is NOT serving after a recreate (state=${web_state:-absent}); every page route returns 502. Triage: docker compose ps web; df -h; docker compose up -d web"
             log "ERROR WEB_NOT_RUNNING state=${web_state:-absent} — the web container is NOT serving."
             log "ERROR WEB_NOT_RUNNING --force-recreate already removed the previous container, so"
             log "ERROR WEB_NOT_RUNNING every page route is returning 502 right now. This does not"

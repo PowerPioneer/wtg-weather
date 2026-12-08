@@ -61,7 +61,7 @@ describe("scoring", () => {
   it("emits a short label for compact surfaces", () => {
     expect(scoreShortLabel(90)).toBe("Perfect");
     expect(scoreShortLabel(75)).toBe("Good");
-    expect(scoreShortLabel(60)).toBe("Fair");
+    expect(scoreShortLabel(60)).toBe("Acceptable");
     expect(scoreShortLabel(30)).toBe("Avoid");
   });
 

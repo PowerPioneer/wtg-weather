@@ -43,7 +43,7 @@ describe("ScoreBadge", () => {
 
   it("shortens on the small size", () => {
     const { getByRole } = render(<ScoreBadge score={61} size="sm" />);
-    expect(getByRole("img")).toHaveTextContent("Fair");
+    expect(getByRole("img")).toHaveTextContent("Acceptable");
   });
 
   it("spells the verdict out on the large size", () => {

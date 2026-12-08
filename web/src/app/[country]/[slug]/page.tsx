@@ -17,6 +17,7 @@ import {
   PlanCta,
   RegionMonthTable,
   RelatedCountries,
+  recommendableRelated,
   RegionAdvisoryNotice,
   SafetySection,
 } from "@/components/country";
@@ -57,7 +58,7 @@ import {
   regionJsonLd,
   regionMetadata,
 } from "@/lib/seo";
-import type { CountryData, RegionRow } from "@/lib/types";
+import type { CountryData, RegionRow, RelatedCountry } from "@/lib/types";
 
 /**
  * Second-level country route. Next.js App Router cannot have two dynamic
@@ -133,7 +134,10 @@ export default async function CountrySlugPage({
   const data = await getCountry(country);
   if (!data) notFound();
 
-  if (isMonthSlug(slug)) return <MonthView country={data} month={slug} />;
+  if (isMonthSlug(slug)) {
+    const related = await recommendableRelated(data.related);
+    return <MonthView country={data} month={slug} related={related} />;
+  }
   const region = findRegion(data, slug);
   if (region) return <RegionView country={data} region={region} />;
   notFound();
@@ -141,7 +145,15 @@ export default async function CountrySlugPage({
 
 // ─── Month view ──────────────────────────────────────────────────────
 
-function MonthView({ country, month }: { country: CountryData; month: MonthSlug }) {
+function MonthView({
+  country,
+  month,
+  related,
+}: {
+  country: CountryData;
+  month: MonthSlug;
+  related: readonly RelatedCountry[];
+}) {
   const idx = monthIndex(month);
   const monthName = MONTH_NAMES[month];
   const short = MONTH_SHORT[month];
@@ -217,7 +229,7 @@ function MonthView({ country, month }: { country: CountryData; month: MonthSlug 
         <SafetySection advisories={country.advisories} countryName={country.name} />
         <ClimateGrid country={country} />
         <MonthPager country={country} month={month} />
-        <RelatedCountries country={country} />
+        <RelatedCountries country={country} related={related} />
         <PlanCta
           headline={`Plan a ${monthName} trip to ${country.name}.`}
           primaryHref={`/map?country=${country.slug}&month=${idx + 1}`}

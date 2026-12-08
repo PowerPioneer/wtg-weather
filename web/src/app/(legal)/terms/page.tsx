@@ -83,8 +83,8 @@ export default function TermsPage() {
         </P>
         <P>
           The free tier covers country-level climate and the combined advisory
-          view. The paid tier adds deeper zoom, further climate variables, the
-          per-government advisory breakdown, unlimited saved trips (the free
+          view, with each government&rsquo;s own rating. The paid tier adds deeper
+          zoom, further climate variables, side-by-side comparison, unlimited saved trips (the free
           tier keeps three) and email alerts. What
           each tier includes is described on the{" "}
           <Link href="/pricing" className="text-text-link underline underline-offset-2">

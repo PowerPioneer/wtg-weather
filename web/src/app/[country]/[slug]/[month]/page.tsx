@@ -445,8 +445,8 @@ function buildNarrative({
       "average temperatures for the region"
     ) : (
       <>
-        {tempDelta > 0 ? "warmer" : "cooler"} than the yearly mean by{" "}
-        <TemperatureDelta value={Math.abs(tempDelta)} />
+        temperatures <TemperatureDelta value={Math.abs(tempDelta)} />{" "}
+        {tempDelta > 0 ? "warmer" : "cooler"} than the yearly mean
       </>
     );
   return (

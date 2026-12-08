@@ -1,13 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CountryRef } from "@/lib/countries";
+import type { CountryData, RegionRow } from "@/lib/types";
 
 const getCountryIndex = vi.fn<() => Promise<readonly CountryRef[]>>();
+const getCountry = vi.fn<(slug: string) => Promise<CountryData | null>>();
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api-client")>()),
   getCountryIndex: () => getCountryIndex(),
+  getCountry: (slug: string) => getCountry(slug),
 }));
+
+/** A payload carrying only what the sitemap reads: its regions. */
+function withRegions(...regions: Pick<RegionRow, "name" | "slug">[]): CountryData {
+  return { regions } as unknown as CountryData;
+}
 
 const sitemap = (await import("./sitemap")).default;
 
@@ -21,6 +29,8 @@ function publish(...slugs: string[]): void {
 
 beforeEach(() => {
   getCountryIndex.mockReset();
+  getCountry.mockReset();
+  getCountry.mockResolvedValue(withRegions());
 });
 
 describe("sitemap", () => {
@@ -41,6 +51,35 @@ describe("sitemap", () => {
     expect(urls).toContain(`${BASE}/peru/april`);
     // 4 marketing + 12 months + 2 countries × 13
     expect(urls).toHaveLength(4 + 12 + 26);
+  });
+
+  it("lists every region page, by the slug the pipeline assigned", async () => {
+    publish("peru", "japan");
+    getCountry.mockImplementation(async (slug) =>
+      slug === "peru"
+        ? withRegions({ name: "Cusco", slug: "cusco" }, { name: "Áncash" })
+        : withRegions({ name: "Tokyo", slug: "tokyo-2" }),
+    );
+    const urls = (await sitemap()).map((entry) => entry.url);
+
+    expect(urls).toContain(`${BASE}/peru/cusco`);
+    expect(urls).toContain(`${BASE}/peru/ancash`);
+    expect(urls).toContain(`${BASE}/japan/tokyo-2`);
+    // Region × month pages stay out for now (owner's call, 2026-12-08).
+    expect(urls).not.toContain(`${BASE}/peru/cusco/april`);
+    expect(urls).toHaveLength(4 + 12 + 26 + 3);
+  });
+
+  it("keeps the rest of the sitemap when one country's payload fails", async () => {
+    publish("peru", "japan");
+    getCountry.mockImplementation(async (slug) => {
+      if (slug === "japan") throw new Error("500 from the API");
+      return withRegions({ name: "Cusco", slug: "cusco" });
+    });
+    const urls = (await sitemap()).map((entry) => entry.url);
+
+    expect(urls).toContain(`${BASE}/peru/cusco`);
+    expect(urls).toContain(`${BASE}/japan/april`);
   });
 
   it("omits the month landings when nothing is published", async () => {
