@@ -22,6 +22,7 @@ from wtg_pipeline.processing.percentiles import (  # noqa: E402
     COMBINED_COLUMNS,
     DAILY_COLUMNS,
     build_percentiles,
+    compute_daily_humidity,
     compute_daily_statistics,
     latitudes_path,
     load_latitudes,
@@ -417,3 +418,89 @@ def test_a_monthly_only_run_still_works(tmp_path) -> None:
     assert result["p5"].isna().all()
     assert result["p95"].isna().all()
     assert pd.notna(result.iloc[0]["p50"])
+
+
+# ── Humidity: derived per day from two series ────────────────────────
+
+
+def _kelvin(celsius: list[float]) -> list[float]:
+    return [c + 273.15 for c in celsius]
+
+
+def test_humidity_is_derived_per_day_then_reduced() -> None:
+    from wtg_pipeline.processing.units import relative_humidity_pct
+
+    # Air steady at 20 °C; dewpoint walks from bone dry to saturated. The band
+    # has to span that walk, which no reduction of the two inputs' own
+    # percentiles could reproduce.
+    air = [20.0] * DAYS_IN_JAN
+    dew = list(np.linspace(-5.0, 20.0, DAYS_IN_JAN))
+    years = range(2016, 2026)
+    t = _daily_rows("t2m_mean", {y: _kelvin(air) for y in years})
+    d = _daily_rows("d2m_mean", {y: _kelvin(dew) for y in years})
+
+    row = compute_daily_humidity(t, d).iloc[0]
+    expected = [relative_humidity_pct(a, w) for a, w in zip(air, dew)] * 10
+    assert row["variable"] == "rh"
+    assert row["n_days"] == DAYS_IN_JAN * 10
+    assert row["n_years"] == 10
+    assert row["p5"] == pytest.approx(np.percentile(expected, 5), abs=1e-6)
+    assert row["p95"] == pytest.approx(np.percentile(expected, 95), abs=1e-6)
+    assert row["mean"] == pytest.approx(np.mean(expected), abs=1e-6)
+    assert 0 < row["p5"] < row["p95"] <= 100
+
+
+def test_humidity_drops_days_missing_from_either_input() -> None:
+    t = _daily_rows("t2m_mean", {2020: _kelvin([25.0] * DAYS_IN_JAN)})
+    d = _daily_rows("d2m_mean", {2020: _kelvin([15.0] * 10)})
+    d.loc[0, "value"] = np.nan
+    assert compute_daily_humidity(t, d).iloc[0]["n_days"] == 9
+
+
+def test_humidity_is_clamped_where_dewpoint_exceeds_air() -> None:
+    t = _daily_rows("t2m_mean", {2020: _kelvin([10.0] * 5)})
+    d = _daily_rows("d2m_mean", {2020: _kelvin([12.0] * 5)})
+    assert compute_daily_humidity(t, d).iloc[0]["p95"] == pytest.approx(100.0)
+
+
+def test_build_percentiles_emits_daily_humidity(tmp_path) -> None:
+    years = range(2016, 2026)
+    frame = pd.concat(
+        [
+            _daily_rows("t2m_mean", {y: _kelvin([22.0] * DAYS_IN_JAN) for y in years}),
+            _daily_rows(
+                "d2m_mean",
+                {y: _kelvin(list(np.linspace(8.0, 18.0, DAYS_IN_JAN))) for y in years},
+            ),
+        ],
+        ignore_index=True,
+    )
+    source = tmp_path / "aggregated"
+    source.mkdir()
+    aggregate = source / "admin1.parquet"
+    frame.to_parquet(aggregate, index=False)
+    out = build_percentiles(
+        level="admin1", aggregated_parquet=aggregate, base_dir=tmp_path, latitudes={}
+    )
+    result = pd.read_parquet(out)
+    assert set(result["variable"]) == {"t2m_mean", "d2m_mean", "rh"}
+    rh = result[result["variable"] == "rh"].iloc[0]
+    assert rh["p5"] < rh["p50"] < rh["p95"]
+    assert pd.isna(rh["p10"]) and pd.isna(rh["p90"])
+
+
+def test_monthly_inputs_get_no_humidity_band(tmp_path) -> None:
+    # Admin-2 reaches this stage rolled up to months: no `day`, so no band.
+    frame = pd.concat(
+        [
+            _monthly_rows("t2m_mean", {2020: 295.0, 2021: 296.0}),
+            _monthly_rows("d2m_mean", {2020: 285.0, 2021: 286.0}),
+        ],
+        ignore_index=True,
+    )
+    source = tmp_path / "aggregated"
+    source.mkdir()
+    aggregate = source / "admin2.parquet"
+    frame.to_parquet(aggregate, index=False)
+    out = build_percentiles(level="admin2", aggregated_parquet=aggregate, base_dir=tmp_path)
+    assert "rh" not in set(pd.read_parquet(out)["variable"])

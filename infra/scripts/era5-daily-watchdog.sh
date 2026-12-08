@@ -42,14 +42,15 @@ set -euo pipefail
 REPO="${REPO:-/opt/wtg-weather}"
 UV="${UV:-/root/.local/bin/uv}"
 YEARS="${YEARS:-2016-2025}"
-# The three series the free-tier product needs. Wind bands and premium
-# humidity (si10_mean, t2m_mean, d2m_mean) are a deliberate second pass — see
-# infra/CLAUDE.md § "The daily-climatology rebuild".
+# All seven daily series, as `wtg download era5-daily` fetches by default —
+# see infra/CLAUDE.md § "The daily-climatology rebuild". The 2026-09 download
+# ran them in two passes (t2m_min/tp_sum/ssrd_sum first, then wind and the
+# humidity inputs si10_mean/t2m_mean/d2m_mean); a rerun has no reason to.
 # Overridable as a space-separated string, e.g. SERIES="tp_sum ssrd_sum".
 if [ -n "${SERIES:-}" ]; then
   read -r -a SERIES <<< "$SERIES"
 else
-  SERIES=(t2m_min tp_sum ssrd_sum)
+  SERIES=(t2m_max t2m_min t2m_mean tp_sum si10_mean d2m_mean ssrd_sum)
 fi
 DOWNLOAD_LOG="${DOWNLOAD_LOG:-/var/log/wtg-era5-daily.log}"
 STATE_DIR="${STATE_DIR:-/var/lib/wtg}"

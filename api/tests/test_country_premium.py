@@ -26,6 +26,8 @@ PREMIUM = {
     "sstBandLow": [18.5] * 12,
     "sstBandHigh": [21.5] * 12,
     "humidity": [65.0] * 12,
+    "humidityBandLow": [48.0] * 12,
+    "humidityBandHigh": [86.0] * 12,
     "heat": [27.0] * 12,
 }
 
@@ -91,6 +93,8 @@ async def test_premium_user_gets_the_series(client: AsyncClient, premium_user, p
     assert body["sst"] == PREMIUM["sst"]
     assert body["sstBandLow"] == PREMIUM["sstBandLow"]
     assert body["humidity"] == PREMIUM["humidity"]
+    assert body["humidityBandLow"] == PREMIUM["humidityBandLow"]
+    assert body["humidityBandHigh"] == PREMIUM["humidityBandHigh"]
     assert body["snowBandLow"] is None
     # Per-user and behind a cookie: never cacheable by a shared cache.
     assert r.headers["cache-control"].startswith("private")

@@ -44,7 +44,9 @@ Everything stays in ERA5 SI here, exactly as before; ``build_geojson`` converts
 on the way out. The one exception is ``sun_hours``, which is *derived* rather
 than converted: sunshine is a non-linear function of SSRD, so the mean of the
 converted daily values is not the conversion of the mean. It is therefore
-computed per day and reduced here, and emitted as its own variable.
+computed per day and reduced here, and emitted as its own variable. Relative
+humidity (``rh``, in %) is the other: derived per day from ``t2m_mean`` and
+``d2m_mean`` for the same reason, so its p5/p95 is a real within-month band.
 """
 
 from __future__ import annotations
@@ -75,10 +77,13 @@ DAILY_COLUMNS = (
 #: Every column the combined output can carry, monthly and daily together.
 #:
 #: One percentiles file feeds `build_geojson`, but two aggregates feed it: the
-#: daily statistics for temperature, rain and sunshine, and the monthly means
-#: that are still the only source for snow, sea-surface temperature, wind and
-#: dewpoint. Their statistics differ — interannual `p10`/`p90` against
-#: within-month `p5`/`p95` — so both are written and the absent ones are null.
+#: daily statistics for temperature, rain, sunshine, wind and dewpoint (and so
+#: humidity), and the monthly means that are still the only source for snow
+#: and sea-surface temperature. Admin-2 is the other monthly-shaped input: its
+#: daily aggregate is rolled up to months before it gets here (see
+#: `aggregate._rollup_to_monthly`). The statistics differ — interannual
+#: `p10`/`p90` against within-month `p5`/`p95` — so both are written and the
+#: absent ones are null.
 #: That is what lets a consumer draw an envelope where there is one and none
 #: where there is not, rather than drawing an interannual band and calling it a
 #: within-month one.
@@ -96,6 +101,18 @@ DERIVED_FROM_SSRD = "sun_hours"
 
 #: ERA5 ships precipitation as a depth in metres.
 WET_DAY_METRES = WET_DAY_MM / 1000.0
+
+#: Relative humidity is derived per day from these two daily series, then
+#: reduced like any other daily variable. It is the only statistic here built
+#: from *two* inputs, so it cannot ride the one-variable-at-a-time loop.
+HUMIDITY_INPUTS: tuple[str, str] = ("t2m_mean", "d2m_mean")
+DERIVED_HUMIDITY = "rh"
+
+#: Magnus coefficients over water — the same pair as
+#: `units.relative_humidity_pct`, which `build_geojson` uses for the headline.
+_MAGNUS_A = 17.625
+_MAGNUS_B = 243.04
+_KELVIN = 273.15
 
 
 def percentiles_path(level: str, base_dir: Path | None = None) -> Path:
@@ -254,6 +271,43 @@ def compute_daily_statistics(
     return pd.concat(outputs, ignore_index=True)
 
 
+def compute_daily_humidity(
+    t2m_mean_df: "object", d2m_mean_df: "object"
+) -> "object":
+    """Within-month statistics of daily relative humidity, as ``rh``.
+
+    Humidity is non-linear in temperature and dewpoint, so — as with sunshine —
+    it is derived per day and reduced afterwards: the p5/p95 of the daily
+    values is the within-month band, which no combination of the two inputs'
+    own percentiles can recover. Each day's figure is the Magnus ratio of the
+    day's mean dewpoint to its mean air temperature, clamped to 0..100.
+
+    Days are matched on (polygon, year, month, day); a day present in only one
+    input is dropped rather than guessed.
+    """
+    pd = _require_pandas()
+    np = _require_numpy()
+
+    for name, df in (("t2m_mean", t2m_mean_df), ("d2m_mean", d2m_mean_df)):
+        if "day" not in df.columns:
+            raise ValueError(f"{name!r} has no `day` column — humidity needs daily inputs.")
+
+    keys = ["polygon_id", "iso_a2", "admin1_code", "year", "month", "day"]
+    left = t2m_mean_df.dropna(subset=["value"])[keys + ["value"]]
+    right = d2m_mean_df.dropna(subset=["value"])[keys + ["value"]]
+    frame = left.merge(right, on=keys, how="inner", suffixes=("_t", "_d"))
+    if frame.empty:
+        return pd.DataFrame(columns=list(DAILY_COLUMNS))
+
+    t_c = frame["value_t"].to_numpy(dtype="float64") - _KELVIN
+    d_c = frame["value_d"].to_numpy(dtype="float64") - _KELVIN
+    rh = 100.0 * np.exp(
+        (_MAGNUS_A * d_c) / (_MAGNUS_B + d_c) - (_MAGNUS_A * t_c) / (_MAGNUS_B + t_c)
+    )
+    frame = frame[keys].assign(value=np.clip(rh, 0.0, 100.0))
+    return _reduce(frame, DERIVED_HUMIDITY, pd, np)
+
+
 def _day_of_year(frame, pd):
     """Day-of-year from the (year, month, day) triple."""
     return pd.to_datetime(
@@ -378,22 +432,8 @@ def build_percentiles(
             variables = _distinct_variables(source)
             log.info("  %d variable(s) to process one at a time", len(variables))
 
-            for index, variable in enumerate(variables, start=1):
-                chunk = pd.read_parquet(
-                    source, filters=[("variable", "==", variable)]
-                )
-                if chunk.empty:
-                    continue
-                if is_daily:
-                    result = compute_daily_statistics(
-                        chunk, variable=variable, latitudes=latitudes
-                    )
-                else:
-                    result = compute_percentiles(chunk)
-                del chunk
-                if result.empty:
-                    continue
-
+            def write(result: "object", label: str) -> None:
+                nonlocal writer, rows
                 if alias_map:
                     result["variable"] = [
                         alias_map.get(v, v) for v in result["variable"]
@@ -410,10 +450,38 @@ def build_percentiles(
                     table = table.cast(writer.schema)
                 writer.write_table(table)
                 rows += len(result)
-                log.info(
-                    "  [%d/%d] %s → %d rows (%d total)",
-                    index, len(variables), variable, len(result), rows,
+                log.info("  %s → %d rows (%d total)", label, len(result), rows)
+
+            for index, variable in enumerate(variables, start=1):
+                chunk = pd.read_parquet(
+                    source, filters=[("variable", "==", variable)]
                 )
+                if chunk.empty:
+                    continue
+                if is_daily:
+                    result = compute_daily_statistics(
+                        chunk, variable=variable, latitudes=latitudes
+                    )
+                else:
+                    result = compute_percentiles(chunk)
+                del chunk
+                if result.empty:
+                    continue
+                write(result, f"[{index}/{len(variables)}] {variable}")
+                del result
+
+            # The one two-input statistic. Only daily inputs carry a band
+            # worth publishing; a monthly (or rolled-up admin-2) aggregate
+            # keeps the headline `build_geojson` derives from the two means.
+            if is_daily and set(HUMIDITY_INPUTS) <= set(variables):
+                t_frame, d_frame = (
+                    pd.read_parquet(source, filters=[("variable", "==", name)])
+                    for name in HUMIDITY_INPUTS
+                )
+                result = compute_daily_humidity(t_frame, d_frame)
+                del t_frame, d_frame
+                if not result.empty:
+                    write(result, f"{DERIVED_HUMIDITY} (from {' + '.join(HUMIDITY_INPUTS)})")
                 del result
     finally:
         if writer is not None:

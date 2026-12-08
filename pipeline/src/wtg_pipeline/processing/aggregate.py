@@ -107,8 +107,8 @@ def aggregated_path(
 
     Daily and monthly are separate files, and must be. They are not two
     versions of the same thing: the monthly aggregate is still the only source
-    for snow, sea-surface temperature, wind and dewpoint, while the daily one
-    carries temperature, rain and sunshine at day resolution. Sharing a path
+    for snow and sea-surface temperature, while the daily one carries
+    temperature, rain, sunshine, wind and dewpoint at day resolution. Sharing a path
     made the daily run read the monthly file as its own cache hit and do
     nothing at all — a silent no-op that looked like a successful run.
     """
