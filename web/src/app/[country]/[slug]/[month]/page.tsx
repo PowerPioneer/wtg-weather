@@ -25,12 +25,14 @@ import {
   rainDayToMonth,
   type MonthSlug,
 } from "@/lib/months";
-import { scoreLabel } from "@/lib/scoring";
+import { safetyVetoSentence } from "@/lib/country-derive";
+import { failsSafetyLimit, scoreLabel } from "@/lib/scoring";
 import {
   estimateRegionMonthScore,
   regionBestMonthIndices,
   regionMonthRank,
   regionHref,
+  regionSafetyLevel,
 } from "@/lib/regions";
 import { regionMonthJsonLd, regionMonthMetadata } from "@/lib/seo";
 import type { CountryData, RegionRow } from "@/lib/types";
@@ -97,6 +99,9 @@ export default async function RegionMonthPage({
     monthName,
     rank,
     tempDelta,
+    vetoLevel: failsSafetyLimit(regionSafetyLevel(data, reg))
+      ? regionSafetyLevel(data, reg)
+      : null,
   });
 
   // The same three charts the region page draws — days with nights beneath,
@@ -420,6 +425,7 @@ function buildNarrative({
   monthName,
   rank,
   tempDelta,
+  vetoLevel,
 }: {
   region: RegionRow;
   monthIdx: number;
@@ -427,6 +433,8 @@ function buildNarrative({
   monthName: string;
   rank: number;
   tempDelta: number;
+  /** The advisory level when the safety veto decided the verdict. */
+  vetoLevel: number | null;
 }): ReactNode {
   const regionName = region.name;
   const night = region.tn?.[monthIdx];
@@ -451,6 +459,9 @@ function buildNarrative({
     );
   return (
     <>
+      {vetoLevel !== null ? (
+        <>{safetyVetoSentence(regionName, vetoLevel)} On weather alone, </>
+      ) : null}
       {monthName} is {rankPhrase} inside {countryName}, with {tempPhrase}.{" "}
       Expect days around <Temperature value={region.tl[monthIdx]} />
       {night != null ? (

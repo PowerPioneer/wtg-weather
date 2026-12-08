@@ -11,7 +11,9 @@
  */
 
 import {
+  BUCKET_SCORES,
   DEFAULT_PREFERENCES,
+  failsSafetyLimit,
   isDefaultPreferences,
   preferenceScore,
   type WeatherPreferences,
@@ -93,6 +95,29 @@ export function regionMonthScore(
   monthIdx: number,
   prefs: WeatherPreferences = DEFAULT_PREFERENCES,
 ): number | null {
+  const climate = climateRegionMonthScore(country, region, monthIdx, prefs);
+  // The map's veto, on the level its polygon carries: the region's own
+  // carve-out where a government named one, else the country's.
+  return climate !== null && failsSafetyLimit(regionSafetyLevel(country, region), prefs)
+    ? BUCKET_SCORES[0]
+    : climate;
+}
+
+/** The advisory level the region's polygon carries on the map. */
+export function regionSafetyLevel(country: CountryData, region: RegionRow): number | null {
+  return region.advisory?.level ?? country.advisories?.combined.level ?? null;
+}
+
+/**
+ * {@link regionMonthScore} on weather alone — for ordering a region's months
+ * against each other, never as a verdict (see `climateMonthScore`).
+ */
+export function climateRegionMonthScore(
+  country: CountryData,
+  region: RegionRow,
+  monthIdx: number,
+  prefs: WeatherPreferences = DEFAULT_PREFERENCES,
+): number | null {
   if (!region.tn && region.scores && isDefaultPreferences(prefs)) {
     return region.scores[monthIdx] ?? null;
   }
@@ -123,7 +148,7 @@ export function regionMonthRank(
 ): number {
   const scores = region.tl.map((_, i) => ({
     i,
-    score: estimateRegionMonthScore(country, region, i),
+    score: climateRegionMonthScore(country, region, i) ?? 0,
   }));
   scores.sort((a, b) => (b.score - a.score) || (a.i - b.i));
   return scores.findIndex((x) => x.i === monthIdx) + 1;
@@ -146,7 +171,7 @@ export function regionBestMonthIndices(
 ): number[] {
   const scored = region.tl.map((_, i) => ({
     i,
-    score: estimateRegionMonthScore(country, region, i),
+    score: climateRegionMonthScore(country, region, i) ?? 0,
   }));
   scored.sort((a, b) => (b.score - a.score) || (a.i - b.i));
   return scored.slice(0, n).map((s) => s.i);

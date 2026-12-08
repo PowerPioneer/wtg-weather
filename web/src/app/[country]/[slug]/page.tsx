@@ -34,7 +34,12 @@ import {
 import { SaveTripButton } from "@/components/trip";
 import { getCountry } from "@/lib/api-client";
 import { routableCountries } from "@/lib/country-routes";
-import { estimateMonthScore, monthRank } from "@/lib/country-derive";
+import {
+  countryFailsSafetyLimit,
+  estimateMonthScore,
+  monthRank,
+  safetyVetoSentence,
+} from "@/lib/country-derive";
 import {
   MONTH_NAMES,
   MONTH_SHORT,
@@ -166,6 +171,9 @@ function MonthView({
     monthName,
     rank,
     note,
+    vetoLevel: countryFailsSafetyLimit(country)
+      ? (country.advisories?.combined.level ?? null)
+      : null,
   });
 
   const detail = {
@@ -250,12 +258,20 @@ function buildMonthNarrative({
   monthName,
   rank,
   note,
+  vetoLevel,
 }: {
   countryName: string;
   monthName: string;
   rank: number;
   note: string;
+  /** The advisory level when the safety veto decided the verdict. */
+  vetoLevel: number | null;
 }): string {
+  if (vetoLevel !== null) {
+    // "One of the strongest months to visit" over a "Do not travel" panel is
+    // the contradiction this replaces; the weather note still follows.
+    return `${safetyVetoSentence(countryName, vetoLevel)} ${note}`;
+  }
   const rankPhrase =
     rank <= 3
       ? `one of the strongest months to visit ${countryName}`

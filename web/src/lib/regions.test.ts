@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 
 import { findCountryData } from "./mock-data";
-import { regionMonthScore } from "./regions";
+import { regionMonthRank, regionMonthScore } from "./regions";
 import { BUCKET_SCORES, DEFAULT_PREFERENCES } from "./scoring";
 import type { Monthly, RegionRow } from "./types";
 
@@ -52,5 +52,35 @@ describe("regionMonthScore", () => {
     const legacy: RegionRow = { ...BONAIRE, tn: undefined, scores: twelve(25) };
     const prefs = { ...DEFAULT_PREFERENCES, dayMax: 32 };
     expect(regionMonthScore(COUNTRY, legacy, 4, prefs)).toBe(BUCKET_SCORES[3]);
+  });
+});
+
+describe("the safety veto on a region's verdicts", () => {
+  const region = COUNTRY.regions[0]!;
+  const advisories = (level: 1 | 2 | 3 | 4) => ({
+    combined: { level, label: "x" },
+    lastUpdated: "2026-12-06",
+    sources: [],
+  });
+
+  it("reads Avoid when the country is above the default limit", () => {
+    const vetoed = { ...COUNTRY, advisories: advisories(4) };
+    for (let i = 0; i < 12; i++) {
+      expect(regionMonthScore(vetoed, region, i)).toBe(BUCKET_SCORES[0]);
+    }
+  });
+
+  it("reads Avoid when only the region carries a level-4 carve-out", () => {
+    const country = { ...COUNTRY, advisories: advisories(2) };
+    const carved: RegionRow = { ...region, advisory: { level: 4, label: "Do not travel", code: "XX-01" } };
+    expect(regionMonthScore(country, carved, 0)).toBe(BUCKET_SCORES[0]);
+    expect(regionMonthScore(country, region, 0)).toBe(regionMonthScore(COUNTRY, region, 0));
+  });
+
+  it("still ranks a vetoed region's months by their weather", () => {
+    const vetoed = { ...COUNTRY, advisories: advisories(4) };
+    for (let i = 0; i < 12; i++) {
+      expect(regionMonthRank(vetoed, region, i)).toBe(regionMonthRank(COUNTRY, region, i));
+    }
   });
 });
