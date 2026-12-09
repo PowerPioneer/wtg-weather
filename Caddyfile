@@ -80,21 +80,28 @@ wheretogoforgreatweather.com {
     encode zstd gzip
 
     # Baseline response headers for the one public origin. None existed before
-    # 2026-11-01, in Caddy or in Next. Deliberately modest:
-    # - HSTS at one day and without includeSubDomains or preload, so a
-    #   mistake costs a day, not a year. Raise it once the apex has served
-    #   HTTPS cleanly for a while.
-    # - CSP carries frame-ancestors only. That blocks clickjacking of sign-in
-    #   and checkout, and nothing here frames the site. A full policy has to
-    #   allow Paddle.js, Plausible, GlitchTip and MapLibre's blob workers, so
-    #   it ships separately, starting as Report-Only.
+    # 2026-11-01, in Caddy or in Next.
+    # - HSTS: one day from 2026-11-01, one year since 2026-12 once the apex had
+    #   served HTTPS cleanly for a month. Still without includeSubDomains or
+    #   preload: every subdomain would have to be HTTPS-only for good (cdn.,
+    #   the ops UIs, anything mail or DNS validation adds later), and preload
+    #   cannot be taken back quickly. Revisit both deliberately, not here.
+    # - CSP is enforced for frame-ancestors only (clickjacking of sign-in and
+    #   checkout; nothing frames the site). The full policy runs Report-Only:
+    #   browsers log what it *would* block to the console and block nothing.
+    #   It has to allow Paddle.js (script, iframe, API), PostHog, GlitchTip,
+    #   the tile CDN and MapLibre's blob workers; Next's inline bootstrap
+    #   scripts need 'unsafe-inline' until the pages carry nonces, which static
+    #   pages cannot. Enforce it only after a clean console on the map, a
+    #   country page, sign-in and a sandbox checkout.
     # Site-level, so the tile route gets them too. All of them are harmless on
     # a range response.
     header {
-        Strict-Transport-Security "max-age=86400"
+        Strict-Transport-Security "max-age=31536000"
         X-Content-Type-Options "nosniff"
         Referrer-Policy "strict-origin-when-cross-origin"
         Content-Security-Policy "frame-ancestors 'none'"
+        Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' https://*.paddle.com https://*.posthog.com; style-src 'self' 'unsafe-inline' https://*.paddle.com; img-src 'self' data: blob: https://flagcdn.com https://*.paddle.com https://*.posthog.com; font-src 'self' data:; connect-src 'self' https://cdn.wheretogoforgreatweather.com https://*.paddle.com https://*.posthog.com https://glitchtip.v2.wheretogoforgreatweather.com; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://*.paddle.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
     }
 
     import tiles

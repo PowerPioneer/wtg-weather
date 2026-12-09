@@ -282,3 +282,40 @@ export function monthJsonLd(detail: MonthDetail): string {
     provider: { "@type": "Organization", name: SITE_NAME },
   });
 }
+
+/**
+ * `WebSite` + `Organization` for the home page: the site's name for search
+ * results, and a `SearchAction` pointing at `/search`, which resolves a query
+ * to a country page server-side.
+ */
+export function homeJsonLd(): string {
+  return jsonLd({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        name: SITE_NAME,
+        url: `${SITE_URL}/`,
+        potentialAction: {
+          "@type": "SearchAction",
+          target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/search?q={search_term_string}` },
+          "query-input": "required name=search_term_string",
+        },
+      },
+      {
+        "@type": "Organization",
+        "@id": `${SITE_URL}/#organization`,
+        name: SITE_NAME,
+        url: `${SITE_URL}/`,
+      },
+    ],
+  });
+}
+
+export function homeMetadata(): Metadata {
+  return {
+    alternates: { canonical: canonical("/") },
+    openGraph: { type: "website", url: canonical("/"), siteName: SITE_NAME },
+  };
+}

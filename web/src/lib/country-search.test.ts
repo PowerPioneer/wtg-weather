@@ -19,6 +19,11 @@ const WORLD = [
   c("Papua New Guinea", "PG"),
   c("Guinea", "GN"),
   c("Spain", "ES"),
+  c("United States", "US"),
+  c("United Kingdom", "GB"),
+  c("Ukraine", "UA"),
+  c("Netherlands", "NL"),
+  c("United Arab Emirates", "AE"),
 ];
 
 describe("normaliseQuery", () => {
@@ -69,5 +74,30 @@ describe("directHit", () => {
 
   it("shows the list when the query is ambiguous", () => {
     expect(directHit("congo", searchCountries("congo", WORLD))).toBeNull();
+  });
+});
+
+describe("aliases", () => {
+  it("finds a country by a name the registry does not carry", () => {
+    expect(searchCountries("USA", WORLD)[0].iso2).toBe("US");
+    expect(searchCountries("Holland", WORLD)[0].iso2).toBe("NL");
+    expect(searchCountries("Dubai", WORLD)[0].iso2).toBe("AE");
+    expect(searchCountries("England", WORLD)[0].iso2).toBe("GB");
+  });
+
+  it("lets an alias beat the ISO-2 rule", () => {
+    expect(searchCountries("uk", WORLD)[0].iso2).toBe("GB");
+  });
+
+  it("treats an alias as an exact name for the direct hit", () => {
+    expect(directHit("usa", searchCountries("usa", WORLD))?.iso2).toBe("US");
+    expect(directHit("UAE", searchCountries("UAE", WORLD))?.iso2).toBe("AE");
+  });
+
+  it("only names countries the registry knows", async () => {
+    const { COUNTRY_ALIASES } = await import("./country-search");
+    const { COUNTRIES } = await import("./countries");
+    const known = new Set(COUNTRIES.map((x) => x.iso2));
+    for (const iso2 of Object.keys(COUNTRY_ALIASES)) expect(known.has(iso2)).toBe(true);
   });
 });

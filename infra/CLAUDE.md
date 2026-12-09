@@ -89,8 +89,24 @@ script resolves it per build rather than pinning it anywhere.
 Country data (`pipeline/data/final/api/`) is served off a read-only mount and
 cached on file mtime, so `wtg publish api-data` reaches the API with no
 restart. It does **not** reach already-rendered pages, which are ISR-cached for
-30 days: a content-only change needs
-`docker compose up -d --force-recreate web`.
+30 days. A content-only change needs the render cache dropped, in place:
+
+```bash
+docker compose exec -T web node -e 'fetch("http://127.0.0.1:3000/internal/revalidate",{method:"POST",headers:{authorization:"Bearer "+process.env.REVALIDATE_SECRET}}).then(r=>console.log(r.status))'
+```
+
+`200` means every page re-renders from the API on its next visit; nothing
+renders up front. It needs `REVALIDATE_SECRET` in `.env` (404 without it) and
+refuses anything that came through Caddy, so it only works from inside the
+container. `weekly-advisories.sh` does this after each publish.
+
+`docker compose up -d --force-recreate web` is **not** equivalent, though it
+used to be the documented way: a new container starts from the renders baked
+into the image at build time, which are older than the pages' revalidate
+window, so the first visitor to each page still gets build-day data (and
+triggers the refresh) — an unvisited page stays build-day indefinitely. It
+also costs a few seconds of 502s. It remains the script's fallback when the
+secret is unset.
 
 ### Disk and memory guards
 

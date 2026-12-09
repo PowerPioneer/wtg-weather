@@ -7,6 +7,8 @@ import {
   canonical,
   countryJsonLd,
   countryMetadata,
+  homeJsonLd,
+  homeMetadata,
   monthJsonLd,
   monthLandingJsonLd,
   monthLandingMetadata,
@@ -202,5 +204,22 @@ describe("canonical URLs", () => {
     // and the only ones rendered on demand rather than pre-rendered, which is
     // exactly where a missing canonical would go unnoticed.
     expect(build().alternates?.canonical).toBe(canonical(path));
+  });
+});
+
+describe("home page", () => {
+  it("declares the WebSite with a search action and the Organization", () => {
+    const parsed = JSON.parse(homeJsonLd()) as { "@context": string; "@graph": Record<string, unknown>[] };
+    expect(parsed["@context"]).toBe("https://schema.org");
+    const types = parsed["@graph"].map((n) => n["@type"]);
+    expect(types).toEqual(["WebSite", "Organization"]);
+    const site = parsed["@graph"][0]!;
+    expect(JSON.stringify(site.potentialAction)).toContain("/search?q={search_term_string}");
+    expect(homeJsonLd()).not.toContain("<");
+  });
+
+  it("is canonical at the root", () => {
+    const meta = homeMetadata();
+    expect(meta.alternates?.canonical).toMatch(/^https:\/\/[^/]+\/$/);
   });
 });

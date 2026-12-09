@@ -227,6 +227,10 @@ services:
       NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: ${NEXT_PUBLIC_PADDLE_CLIENT_TOKEN}
       NEXT_PUBLIC_PADDLE_ENV: ${NEXT_PUBLIC_PADDLE_ENV}
       GLITCHTIP_DSN_WEB: ${GLITCHTIP_DSN_WEB}
+      # Gates /internal/revalidate, which weekly-advisories.sh calls from
+      # inside this container after a publish. Empty = route answers 404 and
+      # the script falls back to recreating the container.
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
     depends_on:
       api:
         condition: service_healthy

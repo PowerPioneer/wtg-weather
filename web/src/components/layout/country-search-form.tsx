@@ -46,8 +46,8 @@ export function CountrySearchForm({
         defaultValue={defaultValue}
         autoFocus={autoFocus}
         autoComplete="off"
-        placeholder="Search countries"
-        aria-label="Search countries"
+        placeholder="Search countries or regions"
+        aria-label="Search countries or regions"
         className="h-9 w-full min-w-0 rounded-md border border-border bg-surface px-3 text-[13px] text-text placeholder:text-text-subtle outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-focus-ring)]"
       />
     </Form>

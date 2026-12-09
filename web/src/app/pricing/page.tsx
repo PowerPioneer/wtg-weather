@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { getPaddlePricing } from "@/lib/paddle-prices";
 
 import { PageFooter, PageHeader } from "@/components/layout";
+import { CheckoutErrorNotice } from "@/components/upgrade/checkout-error-notice";
 import {
-  CHECKOUT_COPY,
   PREMIUM_PRICE_MONTHLY,
   PRICING_FAQ,
   PRICING_HERO,
@@ -24,26 +24,13 @@ export const metadata: Metadata = {
 // for every tweak. Pricing values themselves come from code, not CMS.
 export const revalidate = 2592000;
 
-type Search = { checkout?: string };
-
-export default async function PricingPage({
-  searchParams,
-}: {
-  searchParams: Promise<Search>;
-}) {
-  const { checkout } = await searchParams;
+export default async function PricingPage() {
   const tiers = consumerTiers();
   // Price ids come from the API rather than this app's env so there is one
   // source of truth with `PADDLE_PRICE_*`. They are only for display —
   // `PricePreview` needs them in the browser — and buying still goes through
   // `/api/paddle/checkout-url`, which is where the checks are.
   const pricing = await getPaddlePricing();
-  // Where `/upgrade` sends a visitor whose checkout could not be opened —
-  // the no-JS path has no inline error state of its own, so it comes back here
-  // with something to read rather than to a page that looks like the click
-  // never happened.
-  const checkoutFailed = checkout === "error";
-
   return (
     <>
       <PageHeader activePath="/pricing" />
@@ -66,14 +53,9 @@ export default async function PricingPage({
               </span>
             </div>
 
-            {checkoutFailed && (
-              <div
-                role="alert"
-                className="mt-6 rounded-md border border-border bg-[#FCFBF8] px-4 py-3 text-[13px] leading-[1.5] text-text"
-              >
-                {CHECKOUT_COPY.error} Nothing was charged.
-              </div>
-            )}
+            {/* `/upgrade` returns here with `?checkout=error` when it could not
+                open a checkout; read in the browser so this page stays static. */}
+            <CheckoutErrorNotice />
 
             <div className="mt-10 grid gap-4 md:grid-cols-2">
               {tiers.map((t) => (

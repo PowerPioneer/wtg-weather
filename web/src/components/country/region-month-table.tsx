@@ -6,6 +6,21 @@ import { regionHref } from "@/lib/regions";
 import { BUCKET_SCORES, SCORE_BG_CLASS, scoreBin, scoreLabel } from "@/lib/scoring";
 import type { CountryData, RegionRow } from "@/lib/types";
 
+/**
+ * Cell styling, set once on the table rather than on each of the 12 × N cells.
+ * A big country's table is the heaviest thing on its page — 80 regions is 960
+ * cells, and every class string on one is paid 960 times in the HTML and again
+ * in the RSC payload that hydrates it. Measured on an 80-region country: 241 KB
+ * of markup with per-cell classes.
+ */
+const TABLE_CLASS = cn(
+  "w-full min-w-[320px] table-fixed border-separate border-spacing-0",
+  "[&_td]:border-t [&_td]:border-border [&_td]:px-px [&_td]:py-1.5 [&_td]:align-middle sm:[&_td]:px-0.5",
+  "[&_td>span]:block [&_td>span]:h-4 [&_td>span]:rounded-[3px]",
+  "[&_tbody_th]:border-t [&_tbody_th]:border-border [&_tbody_th]:py-1.5 [&_tbody_th]:pr-3 [&_tbody_th]:text-left [&_tbody_th]:align-middle [&_tbody_th]:font-normal",
+  "[&_tbody_th>a]:text-[13px] [&_tbody_th>a]:font-medium [&_tbody_th>a]:text-text [&_tbody_th>a]:underline-offset-2 [&_tr:hover_th>a]:underline",
+);
+
 /** Best first, as the legend reads. */
 const LEGEND = [...BUCKET_SCORES].reverse();
 
@@ -76,7 +91,7 @@ export function RegionMonthTable({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[320px] table-fixed border-separate border-spacing-0">
+          <table className={TABLE_CLASS}>
             <caption className="sr-only">
               Match by region and month for {country.name}
             </caption>
@@ -140,15 +155,9 @@ function RegionRowCells({
       ? `/${countrySlug}/${slug}/${MONTH_SLUGS[currentMonthIdx]}`
       : `/${countrySlug}/${slug}`;
   return (
-    <tr className="group">
-      <th
-        scope="row"
-        className="border-t border-border py-1.5 pr-3 text-left align-middle font-normal"
-      >
-        <Link
-          href={href}
-          className="text-[13px] font-medium text-text underline-offset-2 group-hover:underline"
-        >
+    <tr>
+      <th scope="row">
+        <Link href={href}>
           {region.name}
         </Link>
         {region.advisory ? (
@@ -161,19 +170,10 @@ function RegionRowCells({
         const score = region.scores?.[i];
         const label = score == null ? "No data" : scoreLabel(score);
         return (
-          <td
-            key={monthSlug}
-            className={cn(
-              "border-t border-border px-px py-1.5 align-middle sm:px-0.5",
-              i === currentMonthIdx && "bg-surface-2",
-            )}
-          >
+          <td key={monthSlug} className={i === currentMonthIdx ? "bg-surface-2" : undefined}>
             <span
-              className={cn(
-                "block h-4 rounded-[3px]",
-                score == null ? "bg-surface-2" : SCORE_BG_CLASS[scoreBin(score)],
-              )}
-              title={`${region.name}, ${MONTH_NAMES[monthSlug]}: ${label}`}
+              className={score == null ? "bg-surface-2" : SCORE_BG_CLASS[scoreBin(score)]}
+              title={`${MONTH_NAMES[monthSlug]}: ${label}`}
             >
               <span className="sr-only">{label}</span>
             </span>
