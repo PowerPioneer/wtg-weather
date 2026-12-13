@@ -90,7 +90,9 @@ wheretogoforgreatweather.com {
     #   checkout; nothing frames the site). The full policy runs Report-Only:
     #   browsers log what it *would* block to the console and block nothing.
     #   It has to allow Paddle.js (script, iframe, API), PostHog, GlitchTip,
-    #   the tile CDN and MapLibre's blob workers; Next's inline bootstrap
+    #   Plausible (script and events, from its own subdomain — the first live
+    #   check on 2026-12-10 caught it missing), the tile CDN and MapLibre's
+    #   blob workers; Next's inline bootstrap
     #   scripts need 'unsafe-inline' until the pages carry nonces, which static
     #   pages cannot. Enforce it only after a clean console on the map, a
     #   country page, sign-in and a sandbox checkout.
@@ -101,7 +103,7 @@ wheretogoforgreatweather.com {
         X-Content-Type-Options "nosniff"
         Referrer-Policy "strict-origin-when-cross-origin"
         Content-Security-Policy "frame-ancestors 'none'"
-        Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' https://*.paddle.com https://*.posthog.com; style-src 'self' 'unsafe-inline' https://*.paddle.com; img-src 'self' data: blob: https://flagcdn.com https://*.paddle.com https://*.posthog.com; font-src 'self' data:; connect-src 'self' https://cdn.wheretogoforgreatweather.com https://*.paddle.com https://*.posthog.com https://glitchtip.v2.wheretogoforgreatweather.com; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://*.paddle.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+        Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' https://*.paddle.com https://*.posthog.com https://plausible.v2.wheretogoforgreatweather.com; style-src 'self' 'unsafe-inline' https://*.paddle.com; img-src 'self' data: blob: https://flagcdn.com https://*.paddle.com https://*.posthog.com; font-src 'self' data:; connect-src 'self' https://cdn.wheretogoforgreatweather.com https://*.paddle.com https://*.posthog.com https://glitchtip.v2.wheretogoforgreatweather.com https://plausible.v2.wheretogoforgreatweather.com; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://*.paddle.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
     }
 
     import tiles
