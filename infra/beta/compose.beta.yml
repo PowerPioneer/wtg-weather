@@ -18,20 +18,28 @@ services:
 
   api:
     environment:
-      ENVIRONMENT: ${APP_ENV:-beta}
-      # Magic links are printed to the API log (EMAIL_PROVIDER must be unset in .env.beta).
+      # config.py only accepts dev|test|prod. `dev` keeps the session cookie non-Secure (plain HTTP);
+      # `prod` would make it Secure and break sign-in over HTTP.
+      ENVIRONMENT: dev
+      # Magic links are written to the API log (test addresses only!). Empty is rejected by config.py.
+      EMAIL_PROVIDER: console
       PADDLE_SANDBOX: "true"
       GLITCHTIP_DSN: ""
       PUBLIC_WEB_ORIGIN: ${PUBLIC_WEB_ORIGIN:?set PUBLIC_WEB_ORIGIN in .env.beta, e.g. http://<beta-ip>:8080}
 
   web:
+    build:
+      args:
+        NEXT_PUBLIC_PADDLE_ENV: sandbox
     environment:
       GLITCHTIP_DSN_WEB: ""
+      NEXT_PUBLIC_PADDLE_ENV: sandbox
 
   caddy:
     # One plain-HTTP port on the LAN/Tailscale interface; 443 is not published.
     ports: !override
-      - "${BETA_HTTP_PORT:-8080}:80"
+      # Bound to the Tailscale IP: Docker-published ports bypass ufw.
+      - "${BETA_BIND_IP:?set BETA_BIND_IP (Tailscale IP) in .env.beta}:${BETA_HTTP_PORT:-8080}:80"
     environment:
       CADDY_BASICAUTH_HASH: ${CADDY_BASICAUTH_HASH:-unused-on-beta}
     volumes:

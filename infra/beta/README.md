@@ -11,15 +11,25 @@ Skill/runbook: `wtg-beta-env`. Reachable on LAN/Tailscale only, plain HTTP, neve
 VM, `agent` user and key already exist. Create `.env.beta` from `.env.example` with **fresh** values (never copy production's):
 - `openssl rand -hex 32` for `POSTGRES_PASSWORD`, `SESSION_SECRET`, `TILE_SIGNING_SECRET`, `REVALIDATE_SECRET`, `PADDLE_WEBHOOK_SECRET`; `POSTGRES_USER` any name.
 - Paddle **sandbox** only: `PADDLE_API_KEY`, `PADDLE_PRICE_CONSUMER_PREMIUM`, `PADDLE_PRICE_AGENCY_STARTER`, `PADDLE_PRICE_AGENCY_PRO`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`; `PADDLE_SANDBOX=true`, `NEXT_PUBLIC_PADDLE_ENV=sandbox`.
-- `APP_ENV=beta`, `NEXT_PUBLIC_APP_ENV=beta`; `EMAIL_PROVIDER` unset/empty; no `BUNNY_TOKEN_KEY`; GlitchTip/Plausible/PostHog vars empty; `CADDY_BASICAUTH_HASH` any placeholder.
-- `PUBLIC_WEB_ORIGIN`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_CDN_URL` all `http://<beta-tailscale-ip>:8080` (tiles come from Caddy on the same origin). Optional `BETA_HTTP_PORT`.
+- `NEXT_PUBLIC_APP_ENV=beta`; `BETA_HTTP_PORT` optional; `BETA_BIND_IP=<beta-tailscale-ip>` (required; Caddy binds only there). The override pins `ENVIRONMENT=dev`, `EMAIL_PROVIDER=console` and Paddle sandbox itself; no `BUNNY_TOKEN_KEY`; GlitchTip/Plausible/PostHog vars empty; `CADDY_BASICAUTH_HASH` any placeholder.
+- `PUBLIC_WEB_ORIGIN`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_CDN_URL` all `http://<beta-tailscale-ip>:8080` (tiles come from Caddy on the same origin). 
 - Google OAuth vars empty (no sign-in with Google on beta).
+
+Magic links are written to the API log in console mode: **use test addresses only**, never real customer emails.
 
 Network notes: the VM cannot reach the NAS over the LAN and uses DNS 192.168.1.1; Tailscale is the way in.
 
 ## Data (read-only from production)
-`rsync -a --ro`-style pull of `pipeline/data/final/api/` and `tiles/*.pmtiles` into the same paths
-under `/opt/wtg-beta`. Never the production database (customer emails).
+Pulled **from the beta VM**, so production is only read. Only `pipeline/data/final/api/` and `tiles/*.pmtiles`; never the production database (customer emails).
+
+Manual step (Joep, once): on production add a key for the beta VM to the pull user's `authorized_keys`, restricted to read-only rsync:
+`command="rrsync -ro /srv/wtg",restrict ssh-ed25519 AAAA... beta-pull` (adjust `/srv/wtg` to the repo root on production).
+
+Then on the beta VM (`PROD` = pull user@production host):
+```bash
+rsync -a --delete -e "ssh -i ~/.ssh/beta_pull" "$PROD":pipeline/data/final/api/ /opt/wtg-beta/pipeline/data/final/api/
+rsync -a -e "ssh -i ~/.ssh/beta_pull" "$PROD":tiles/ /opt/wtg-beta/tiles/ --include='*.pmtiles' --exclude='*'
+```
 
 ## Run / deploy a branch
 ```bash
@@ -28,3 +38,7 @@ C="docker compose -p wtg-beta -f docker-compose.yml -f infra/beta/compose.beta.y
 $C build api web && $C run --rm api alembic upgrade head && $C up -d
 ```
 Reset: `$C down -v` (beta data is disposable; still ask the board first if anything there is not reproducible).
+
+## Notes
+- After testing a branch that adds an Alembic migration, reset the beta DB (`down -v`, ask the board first) before testing another branch.
+- The plain `build web` here skips the page pre-rendering that `build-web.sh` does: first hits are slower, so Lighthouse numbers from beta do not count.
