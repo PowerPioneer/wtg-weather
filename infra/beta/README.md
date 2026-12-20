@@ -22,13 +22,17 @@ Network notes: the VM cannot reach the NAS over the LAN and uses DNS 192.168.1.1
 ## Data (read-only from production)
 Pulled **from the beta VM**, so production is only read. Only `pipeline/data/final/api/` and `tiles/*.pmtiles`; never the production database (customer emails).
 
-Manual step (Joep, once): on production add a key for the beta VM to the pull user's `authorized_keys`, restricted to read-only rsync:
-`command="rrsync -ro /srv/wtg",restrict ssh-ed25519 AAAA... beta-pull` (adjust `/srv/wtg` to the repo root on production).
+Manual step (Joep, once): on production add **two** keys for the beta VM to the pull user's `authorized_keys`, each read-only (`rrsync -ro`) and scoped to exactly one data directory (adjust `/srv/wtg` to the repo root on production):
+```
+command="rrsync -ro /srv/wtg/pipeline/data/final/api",restrict ssh-ed25519 AAAA... beta-pull-data
+command="rrsync -ro /srv/wtg/tiles",restrict ssh-ed25519 AAAA... beta-pull-tiles
+```
+Never point a key at the repo root: `.env` (session and tile-signing secrets, live Paddle keys) and `keys/` live there.
 
-Then on the beta VM (`PROD` = pull user@production host):
+Then on the beta VM (`PROD` = pull user@production host; with rrsync the remote path is relative to the key's directory, so the source is `:/`):
 ```bash
-rsync -a --delete -e "ssh -i ~/.ssh/beta_pull" "$PROD":pipeline/data/final/api/ /opt/wtg-beta/pipeline/data/final/api/
-rsync -a -e "ssh -i ~/.ssh/beta_pull" "$PROD":tiles/ /opt/wtg-beta/tiles/ --include='*.pmtiles' --exclude='*'
+rsync -a --delete -e "ssh -i ~/.ssh/beta_pull_data" "$PROD":/ /opt/wtg-beta/pipeline/data/final/api/
+rsync -a -e "ssh -i ~/.ssh/beta_pull_tiles" --include='*.pmtiles' --exclude='*' "$PROD":/ /opt/wtg-beta/tiles/
 ```
 
 ## Run / deploy a branch
