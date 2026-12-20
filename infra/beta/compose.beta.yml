@@ -1,0 +1,41 @@
+# Beta override. Use together with the production file, never instead of it:
+#   docker compose -p wtg-beta -f docker-compose.yml -f infra/beta/compose.beta.yml --env-file .env.beta ...
+# Needs Docker Compose >= 2.24 (`!override`, `!reset`).
+#
+# - Drops GlitchTip, Plausible, ClickHouse (profile `disabled` = never started).
+# - Plain HTTP on one LAN port, no Let's Encrypt, no CDN.
+# - Own project name (`-p wtg-beta`) => own volumes; nothing is shared with production.
+
+services:
+  clickhouse: {profiles: [disabled]}
+  glitchtip-web: {profiles: [disabled]}
+  glitchtip-worker: {profiles: [disabled]}
+  plausible: {profiles: [disabled]}
+
+  postgres:
+    # Production's init.sql also creates the glitchtip/plausible databases; harmless here.
+    ports: !reset []
+
+  api:
+    environment:
+      ENVIRONMENT: ${APP_ENV:-beta}
+      # Magic links are printed to the API log (EMAIL_PROVIDER must be unset in .env.beta).
+      PADDLE_SANDBOX: "true"
+      GLITCHTIP_DSN: ""
+      PUBLIC_WEB_ORIGIN: ${PUBLIC_WEB_ORIGIN:?set PUBLIC_WEB_ORIGIN in .env.beta, e.g. http://<beta-ip>:8080}
+
+  web:
+    environment:
+      GLITCHTIP_DSN_WEB: ""
+
+  caddy:
+    # One plain-HTTP port on the LAN/Tailscale interface; 443 is not published.
+    ports: !override
+      - "${BETA_HTTP_PORT:-8080}:80"
+    environment:
+      CADDY_BASICAUTH_HASH: ${CADDY_BASICAUTH_HASH:-unused-on-beta}
+    volumes:
+      - ./infra/beta/Caddyfile.beta:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+      - ./tiles:/var/tiles:ro
