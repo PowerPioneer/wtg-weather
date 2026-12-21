@@ -16,6 +16,7 @@ import { invalidateFavourites } from "@/hooks/use-favourite";
 
 import { FavouriteButton } from "./favourite-button";
 
+const fetchMe = vi.fn();
 const listFavourites = vi.fn();
 const createFavourite = vi.fn();
 const deleteFavourite = vi.fn();
@@ -24,6 +25,7 @@ vi.mock("@/lib/api-client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api-client")>();
   return {
     ...actual,
+    fetchMe: () => fetchMe(),
     listFavourites: (...args: unknown[]) => listFavourites(...args),
     createFavourite: (...args: unknown[]) => createFavourite(...args),
     deleteFavourite: (...args: unknown[]) => deleteFavourite(...args),
@@ -35,6 +37,7 @@ const CUSCO: FavouriteRecord = { id: "f2", countryIso2: "PE", regionCode: "PER-1
 
 beforeEach(() => {
   invalidateFavourites();
+  fetchMe.mockResolvedValue({ id: "u1" });
 });
 
 afterEach(() => {
@@ -42,6 +45,13 @@ afterEach(() => {
 });
 
 describe("FavouriteButton", () => {
+  it("never requests favourites when /api/me says nobody is signed in", async () => {
+    fetchMe.mockResolvedValue(null);
+    render(<FavouriteButton countryIso2="PE" name="Peru" />);
+    expect(await screen.findByTestId("favourite-signin")).toBeInTheDocument();
+    expect(listFavourites).not.toHaveBeenCalled();
+  });
+
   it("offers sign-in rather than a dead button to anonymous visitors", async () => {
     listFavourites.mockRejectedValue(new ApiError(401, "/favourites"));
     render(<FavouriteButton countryIso2="PE" name="Peru" />);
