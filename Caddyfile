@@ -158,6 +158,23 @@ glitchtip.v2.wheretogoforgreatweather.com {
         reverse_proxy glitchtip-web:8000
     }
 
+    # The REST API (`/api/0/*`) is exempt too, but only for requests that carry
+    # `Authorization: Bearer <token>`: a GlitchTip API token, which GlitchTip
+    # itself checks (a bad token gets 401 and does not fall back to anonymous).
+    # Basic auth cannot sit in front of it — it claims the same `Authorization`
+    # header, so a request could never carry both and the API was unreachable
+    # (same problem as the Plausible Stats API below). Tokens are created in the
+    # GlitchTip UI, which stays behind basic auth. Caddy only checks the
+    # `Bearer ` prefix, not the token. `/api/0/*` without that header, the UI
+    # and the login page all still get the basic-auth challenge.
+    @api_token {
+        path /api/0/*
+        header Authorization "Bearer *"
+    }
+    handle @api_token {
+        reverse_proxy glitchtip-web:8000
+    }
+
     # The UI stays behind basic auth.
     handle {
         basic_auth {
