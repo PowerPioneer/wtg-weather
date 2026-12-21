@@ -545,7 +545,10 @@ to load the config ("username and password are required") — verified
 A few paths are deliberately exempt from basic auth, each because its caller
 carries its own credential or none at all: GlitchTip's Sentry ingest endpoints
 (`/api/<id>/{envelope,store,security,minidump}/`, authenticated by the DSN
-public key), Plausible's `/js/*` + `/api/event` (fetched by every visitor's
+public key), GlitchTip's REST API `/api/0/*` **only when** the request carries
+`Authorization: Bearer <token>` (GlitchTip checks the token itself; same
+header clash as Plausible's API; tokens are made in the GlitchTip UI, which
+stays behind basic auth), Plausible's `/js/*` + `/api/event` (fetched by every visitor's
 browser) and Plausible's Stats API, `/api/v1/stats/*` + `/api/v2/query`
 (authenticated by a Plausible API key as `Authorization: Bearer <key>`; basic
 auth uses that same header, so the API cannot work behind it). Keys are made in
@@ -567,7 +570,8 @@ two ops subdomains. Site blocks:
   which it still serves via the same snippet: bunny.net's pull zone fetches
   tiles from this hostname. Moving the CDN origin is a separate change.
 - `glitchtip.v2.wheretogoforgreatweather.com` — basic-auth, reverse proxy
-  to `glitchtip-web:8000`. Subdomain (not subpath) because GlitchTip emits
+  to `glitchtip-web:8000`, except the ingest endpoints and `/api/0/*` with an
+  `Authorization: Bearer` header. Subdomain (not subpath) because GlitchTip emits
   absolute URLs for its static assets and breaks under path stripping.
 - `plausible.v2.wheretogoforgreatweather.com` — basic-auth, reverse proxy
   to `plausible:8000`, except `/js/*`, `/api/event`, `/api/health` and the
