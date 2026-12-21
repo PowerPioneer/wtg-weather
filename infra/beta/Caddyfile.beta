@@ -1,0 +1,41 @@
+# Beta: plain HTTP on :80 inside the container (published as BETA_HTTP_PORT).
+# Same routes as the production apex, minus TLS, CDN and the ops hostnames.
+{
+    auto_https off
+}
+
+:80 {
+    encode zstd gzip
+
+    # Same baseline headers as production, minus HSTS (plain HTTP). connect-src names the beta
+    # origin (tiles come from Caddy on the same origin) instead of the production CDN/ops hosts.
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Content-Security-Policy "frame-ancestors 'none'"
+        Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' https://*.paddle.com https://*.posthog.com; style-src 'self' 'unsafe-inline' https://*.paddle.com; img-src 'self' data: blob: https://flagcdn.com https://*.paddle.com https://*.posthog.com; font-src 'self' data:; connect-src 'self' {$PUBLIC_WEB_ORIGIN} https://*.paddle.com https://*.posthog.com; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://*.paddle.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    }
+
+    # Tiles: same HMAC check as production, served straight from the origin.
+    route /_tiles/* {
+        forward_auth api:8000 {
+            uri /api/tiles/verify?{query}
+            header_up X-Original-URI {uri}
+        }
+        uri strip_prefix /_tiles
+        header Cache-Control "no-store"
+        header Access-Control-Allow-Origin "*"
+        header Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
+        header Access-Control-Expose-Headers "Content-Length, Content-Range, ETag"
+        root * /var/tiles
+        file_server
+    }
+
+    route /api/* {
+        reverse_proxy api:8000
+    }
+
+    route /* {
+        reverse_proxy web:3000
+    }
+}
