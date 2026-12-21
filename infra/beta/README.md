@@ -15,6 +15,8 @@ VM, `agent` user and key already exist. Create `.env.beta` from `.env.example` w
 - `PUBLIC_WEB_ORIGIN`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_CDN_URL` all `http://<beta-tailscale-ip>:8080` (tiles come from Caddy on the same origin). 
 - Google OAuth vars empty (no sign-in with Google on beta).
 
+The API's weak-secret startup check only runs when `ENVIRONMENT=prod`; beta runs as `dev`, so nothing stops it booting on default secrets. The fresh values above are mandatory.
+
 Magic links are written to the API log in console mode: **use test addresses only**, never real customer emails.
 
 Network notes: the VM cannot reach the NAS over the LAN and uses DNS 192.168.1.1; Tailscale is the way in.

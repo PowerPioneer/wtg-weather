@@ -41,7 +41,8 @@ services:
       # Bound to the Tailscale IP: Docker-published ports bypass ufw.
       - "${BETA_BIND_IP:?set BETA_BIND_IP (Tailscale IP) in .env.beta}:${BETA_HTTP_PORT:-8080}:80"
     environment:
-      CADDY_BASICAUTH_HASH: ${CADDY_BASICAUTH_HASH:-unused-on-beta}
+      # Used by the CSP connect-src in Caddyfile.beta.
+      PUBLIC_WEB_ORIGIN: ${PUBLIC_WEB_ORIGIN:?set PUBLIC_WEB_ORIGIN in .env.beta}
     volumes:
       - ./infra/beta/Caddyfile.beta:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
