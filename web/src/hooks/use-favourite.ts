@@ -17,8 +17,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import {
-  createFavourite,
   ApiError,
+  createFavourite,
   deleteFavourite,
   fetchMe,
   isUnauthorized,
@@ -38,10 +38,10 @@ function loadFavourites(): Promise<FavouriteRecord[]> {
       return listFavourites();
     })
     .catch((error: unknown) => {
-    // Don't cache a failure — the next button to mount should try again.
-    cached = null;
-    throw error;
-  });
+      // Don't cache a failure — the next button to mount should try again.
+      cached = null;
+      throw error;
+    });
   return cached;
 }
 
