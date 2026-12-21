@@ -413,3 +413,34 @@ async def test_google_verified_email_signs_in(
     me = await client.get("/api/me")
     assert me.status_code == 200
     assert me.json()["email"] == user.email
+
+
+@pytest.mark.asyncio
+async def test_signed_in_marker_set_on_login_readable_by_js(client: AsyncClient, mailbox) -> None:
+    token = await _request_link(client, mailbox, "marker@example.com")
+    r = await client.get("/api/auth/verify", params={"token": token})
+    assert r.status_code == 204
+    headers = [h for h in r.headers.get_list("set-cookie") if h.startswith("wtg_signed_in=")]
+    assert len(headers) == 1
+    assert headers[0].startswith("wtg_signed_in=1;")
+    assert "httponly" not in headers[0].lower()
+    session = [h for h in r.headers.get_list("set-cookie") if h.startswith("wtg_session=")]
+    assert "httponly" in session[0].lower()
+
+
+@pytest.mark.asyncio
+async def test_signed_in_marker_cleared_on_logout(client: AsyncClient, mailbox) -> None:
+    token = await _request_link(client, mailbox, "marker-out@example.com")
+    await client.get("/api/auth/verify", params={"token": token})
+    r = await client.post("/api/auth/logout")
+    assert r.status_code == 204
+    cleared = [h for h in r.headers.get_list("set-cookie") if h.startswith("wtg_signed_in=")]
+    assert len(cleared) == 1
+    assert "max-age=0" in cleared[0].lower()
+
+
+@pytest.mark.asyncio
+async def test_signed_in_marker_absent_for_anonymous(client: AsyncClient) -> None:
+    r = await client.get("/api/me")
+    assert r.status_code == 401
+    assert not any(h.startswith("wtg_signed_in=") for h in r.headers.get_list("set-cookie"))

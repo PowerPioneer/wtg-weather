@@ -54,6 +54,12 @@ def fingerprint(value: str) -> str:
     return hmac.new(key.digest(), value.encode(), hashlib.sha256).hexdigest()
 
 
+# Readable-by-JS hint that a session cookie probably exists. Never an auth
+# signal: the server authorises on the HttpOnly session alone. It exists so the
+# browser can skip `/api/me` for anonymous visitors instead of logging a 401.
+SIGNED_IN_MARKER = "wtg_signed_in"
+
+
 def issue_session(response: Response, user_id: uuid.UUID, session_version: int) -> None:
     s = get_settings()
     token = _serializer(_SESSION_SALT).dumps({"uid": str(user_id), "sv": session_version})
@@ -66,11 +72,21 @@ def issue_session(response: Response, user_id: uuid.UUID, session_version: int) 
         samesite="lax",
         path="/",
     )
+    response.set_cookie(
+        key=SIGNED_IN_MARKER,
+        value="1",
+        max_age=s.session_ttl_seconds,
+        httponly=False,
+        secure=s.environment == "prod",
+        samesite="lax",
+        path="/",
+    )
 
 
 def clear_session(response: Response) -> None:
     s = get_settings()
     response.delete_cookie(s.session_cookie_name, path="/")
+    response.delete_cookie(SIGNED_IN_MARKER, path="/")
 
 
 def read_session(request: Request) -> SessionPayload | None:

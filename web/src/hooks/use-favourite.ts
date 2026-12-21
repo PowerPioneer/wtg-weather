@@ -17,8 +17,10 @@
 import { useCallback, useEffect, useState } from "react";
 
 import {
+  ApiError,
   createFavourite,
   deleteFavourite,
+  fetchMe,
   isUnauthorized,
   listFavourites,
   type FavouriteRecord,
@@ -27,11 +29,19 @@ import {
 let cached: Promise<FavouriteRecord[]> | null = null;
 
 function loadFavourites(): Promise<FavouriteRecord[]> {
-  cached ??= listFavourites().catch((error: unknown) => {
-    // Don't cache a failure — the next button to mount should try again.
-    cached = null;
-    throw error;
-  });
+  // Ask `/api/me` first (shared, usually already in flight) so a signed-out
+  // visitor never sends a `/api/favourites` request that can only answer 401.
+  // Signed out surfaces as the same 401 the branches below already handle.
+  cached ??= fetchMe()
+    .then((me) => {
+      if (me === null) throw new ApiError(401, "/favourites");
+      return listFavourites();
+    })
+    .catch((error: unknown) => {
+      // Don't cache a failure — the next button to mount should try again.
+      cached = null;
+      throw error;
+    });
   return cached;
 }
 
