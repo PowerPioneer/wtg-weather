@@ -177,7 +177,17 @@ plausible.v2.wheretogoforgreatweather.com {
     # variable must stay set. Serving the script first-party through the main
     # domain instead would survive more ad blockers — a deliberate change, not a
     # thing to drift into.
-    @public path /js/* /api/event /api/health
+    #
+    # The Stats API (`/api/v1/stats/*` and `/api/v2/query`) is exempt too,
+    # because its callers carry their own credential: a Plausible API key sent
+    # as `Authorization: Bearer <key>`, which Plausible itself checks (401
+    # without a valid key). Basic auth cannot sit in front of it — it claims the
+    # same `Authorization` header, so a request could never carry both and the
+    # API was unreachable. Keys are created in the Plausible UI, which stays
+    # behind basic auth. Only these exact paths are opened: the rest of
+    # `/api/*` (the internal dashboard API, `/api/v1/sites` provisioning) does
+    # not move.
+    @public path /js/* /api/event /api/health /api/v1/stats/* /api/v2/query
     handle @public {
         reverse_proxy plausible:8000
     }

@@ -542,11 +542,15 @@ If that variable is missing, compose refuses to start caddy and Caddy refuses
 to load the config ("username and password are required") — verified
 2026-08-17. Fail-closed on purpose.
 
-Two paths are deliberately exempt from basic auth, each because its caller
+A few paths are deliberately exempt from basic auth, each because its caller
 carries its own credential or none at all: GlitchTip's Sentry ingest endpoints
 (`/api/<id>/{envelope,store,security,minidump}/`, authenticated by the DSN
-public key) and Plausible's `/js/*` + `/api/event` (fetched by every visitor's
-browser). Removing either exemption silently disables that tool — see
+public key), Plausible's `/js/*` + `/api/event` (fetched by every visitor's
+browser) and Plausible's Stats API, `/api/v1/stats/*` + `/api/v2/query`
+(authenticated by a Plausible API key as `Authorization: Bearer <key>`; basic
+auth uses that same header, so the API cannot work behind it). Keys are made in
+the Plausible UI, which stays behind basic auth. Removing any exemption silently
+disables that tool — see
 `web/CLAUDE.md` and the observability notes: the GlitchTip one is exactly why
 no event reached the instance for months.
 
@@ -566,7 +570,9 @@ two ops subdomains. Site blocks:
   to `glitchtip-web:8000`. Subdomain (not subpath) because GlitchTip emits
   absolute URLs for its static assets and breaks under path stripping.
 - `plausible.v2.wheretogoforgreatweather.com` — basic-auth, reverse proxy
-  to `plausible:8000`. Same reason as GlitchTip.
+  to `plausible:8000`, except `/js/*`, `/api/event`, `/api/health` and the
+  Stats API (`/api/v1/stats/*`, `/api/v2/query`). Subdomain for the same
+  reason as GlitchTip.
 
 ### A reboot used to take the site down (fixed 2026-08-31)
 
