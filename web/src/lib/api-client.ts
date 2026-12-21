@@ -145,6 +145,22 @@ function sharedInFlight<T>(load: () => Promise<T>): () => Promise<T> {
 }
 
 /**
+ * `wtg_signed_in` is a non-secret hint the API sets next to the HttpOnly
+ * session cookie. It only lets us skip a request that would answer 401 (the
+ * browser logs every 401 as a console error); it is never an auth signal —
+ * the server authorises on the session cookie alone.
+ */
+const SIGNED_IN_MARKER = "wtg_signed_in";
+
+function hasSignedInMarker(): boolean {
+  return document.cookie.split("; ").some((c) => c.startsWith(`${SIGNED_IN_MARKER}=`));
+}
+
+function clearSignedInMarker(): void {
+  document.cookie = `${SIGNED_IN_MARKER}=; Max-Age=0; path=/`;
+}
+
+/**
  * Browser-side `/api/me` fetch. Returns `null` on 401 (unauthenticated) so
  * the `useSession` hook can distinguish "not signed in" from "request failed".
  * Concurrent callers share one request (`sharedInFlight`).
@@ -154,11 +170,18 @@ function sharedInFlight<T>(load: () => Promise<T>): () => Promise<T> {
  * whose `plan` is `undefined`.
  */
 export const fetchMe: () => Promise<SessionUser | null> = sharedInFlight(async () => {
+  // No marker, no session: answer "signed out" without a request to 401.
+  if (!hasSignedInMarker()) return null;
   const res = await fetch("/api/me", {
     credentials: "same-origin",
     headers: { accept: "application/json" },
   });
-  if (res.status === 401) return null;
+  if (res.status === 401) {
+    // Stale marker (session revoked or expired server-side): drop it so the
+    // next call skips the network.
+    clearSignedInMarker();
+    return null;
+  }
   if (!res.ok) throw new Error(`fetchMe failed: ${res.status}`);
   return parseSessionUser(await res.json());
 });

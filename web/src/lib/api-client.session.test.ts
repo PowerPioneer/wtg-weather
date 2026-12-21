@@ -7,9 +7,14 @@
  * the onboarding store is only asked once `/api/me` says somebody is signed in.
  */
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+beforeEach(() => {
+  document.cookie = "wtg_signed_in=1; path=/";
+});
 
 afterEach(() => {
+  document.cookie = "wtg_signed_in=; Max-Age=0; path=/";
   vi.resetModules();
   vi.unstubAllGlobals();
 });
@@ -40,6 +45,31 @@ function stubApi(signedIn: boolean) {
     fetchMock.mock.calls.filter(([input]) => String(input).endsWith(path)).length;
   return { calls };
 }
+
+describe("fetchMe signed-in marker", () => {
+  it("makes no request without the marker", async () => {
+    document.cookie = "wtg_signed_in=; Max-Age=0; path=/";
+    const { calls } = stubApi(true);
+    const { fetchMe } = await import("./api-client");
+    expect(await fetchMe()).toBeNull();
+    expect(calls("/api/me")).toBe(0);
+  });
+
+  it("returns null and clears a stale marker on 401", async () => {
+    const { calls } = stubApi(false);
+    const { fetchMe } = await import("./api-client");
+    expect(await fetchMe()).toBeNull();
+    expect(document.cookie).not.toContain("wtg_signed_in");
+    expect(await fetchMe()).toBeNull();
+    expect(calls("/api/me")).toBe(1);
+  });
+
+  it("returns the user when the marker and session are good", async () => {
+    stubApi(true);
+    const { fetchMe } = await import("./api-client");
+    expect((await fetchMe())?.email).toBe("a@example.com");
+  });
+});
 
 describe("fetchMe", () => {
   it("sends one request for callers that ask at the same time", async () => {
