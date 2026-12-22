@@ -376,10 +376,31 @@ absent from the default, which is why the file sets PATH explicitly.
   and rebuild the tiles via `rebuild-tiles.sh` **only if a country's advisory
   level actually moved** (the level is baked into the tiles as the `safety`
   property, so a level change is a tile change). Runs `uv` on the host, not in
-  a container.
+  a container. Mails by itself via `ops_notify`; **not** wrapped (no double mail).
 - Weekly Mon 04:00 UTC: `weekly-alerts.sh` — recompute alert matches, email on transitions
 - Yearly Jan 15 04:00 UTC: `yearly-era5.sh` — full pipeline rebuild, old year swap
 - Nightly 02:00 UTC: `backup-postgres.sh` — dump, encrypt, upload to B2
+- Weekly Sat 05:00 UTC: `docker image prune -f` — dangling images only, **never
+  `-a`** (tagged images are the rollback path)
+
+### Failure mail and Healthchecks
+
+Every job except `weekly-advisories.sh` runs through
+`infra/scripts/notify-on-failure.sh <name> <logfile> -- <command…>`. It appends
+the command's output to the log, and on a non-zero exit mails the name, the exit
+code and the last 50 log lines to `OPS_ALERT_EMAIL` via
+`wtg_api.jobs.ops_notify` (a no-op when unset), then returns the job's own exit
+code. E-mail and IP addresses are masked in the tail first. Cron's own `MAILTO`
+stays `""`: there is no MTA. Tests: `bash infra/scripts/test_notify-on-failure.sh`
+(runs in CI together with `shellcheck infra/scripts/*.sh`).
+
+`HEALTHCHECK_PING_URL_<NAME>` (e.g. `HEALTHCHECK_PING_URL_BACKUP`, set in the
+host `.env`; it is a secret) makes the wrapper ping Healthchecks **only after
+exit 0**. A failed run pings nothing: the mail covers "failed", Healthchecks
+covers "did not run", so one event never alerts twice. A failed ping never
+changes the job's status. Healthchecks mails the same `OPS_ALERT_EMAIL`
+address (set in the Healthchecks account, not in the repo).
+
 `era5-daily-watchdog.sh` is **not** scheduled. It was, every 15 minutes,
 while the 2026-09 daily download ran — a transient CDS failure had killed a run
 with eight years in hand and nothing noticed for three days. It came out of the
