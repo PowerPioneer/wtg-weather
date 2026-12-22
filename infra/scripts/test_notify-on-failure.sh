@@ -35,50 +35,52 @@ mails() { [[ -f "$TMP/docker.args" ]] && wc -l <"$TMP/docker.args" || echo 0; }
 reset
 "$SUT" demo "$TMP/job.log" -- bash -c 'echo fine'; rc=$?
 check "success: exit 0" "$rc"
-[[ "$(mails)" -eq 0 ]]; check "success: no mail" $?
-grep -q fine "$TMP/job.log"; check "success: output went to the log" $?
+if [[ "$(mails)" -eq 0 ]]; then check "success: no mail" 0; else check "success: no mail" 1; fi
+if grep -q fine "$TMP/job.log"; then check "success: output went to the log" 0; else check "success: output went to the log" 1; fi
 
 # 2. failure sends one mail with the right exit code
 reset
 "$SUT" demo "$TMP/job.log" -- bash -c 'echo boom; exit 7'; rc=$?
-[[ "$(mails)" -eq 1 ]]; check "failure: exactly one mail" $?
-grep -q 'ops_notify --subject demo failed (exit 7)' "$TMP/docker.args"; check "failure: subject has name and exit code" $?
-grep -q 'exited 7' "$TMP/docker.stdin" && grep -q boom "$TMP/docker.stdin"; check "failure: body has exit code and log tail" $?
+if [[ "$(mails)" -eq 1 ]]; then check "failure: exactly one mail" 0; else check "failure: exactly one mail" 1; fi
+if grep -q 'ops_notify --subject demo failed (exit 7)' "$TMP/docker.args"; then check "failure: subject has name and exit code" 0; else check "failure: subject has name and exit code" 1; fi
+if grep -q 'exited 7' "$TMP/docker.stdin" && grep -q boom "$TMP/docker.stdin"; then check "failure: body has exit code and log tail" 0; else check "failure: body has exit code and log tail" 1; fi
 
 # 3. e-mail and IP are masked; only the last 50 lines go out
 reset
+# shellcheck disable=SC2016 # the single-quoted script is meant for the inner bash
 "$SUT" demo "$TMP/job.log" -- bash -c '
   for i in $(seq 1 60); do echo "line $i"; done
   echo "user alice@example.com from 203.0.113.9 and 2001:db8::1 failed"
   echo "ping https://hc-ping.com/abc-secret failed"
   exit 3'
-! grep -qE 'alice@example.com|203\.0\.113\.9|2001:db8|abc-secret' "$TMP/docker.stdin"; check "masking: no e-mail, IP or ping URL in the mail" $?
-grep -q '\[email\]' "$TMP/docker.stdin" && grep -q '\[ip\]' "$TMP/docker.stdin"; check "masking: placeholders present" $?
-! grep -qx 'line 1' "$TMP/docker.stdin"; check "tail: old lines are cut" $?
+if ! grep -qE 'alice@example.com|203\.0\.113\.9|2001:db8|abc-secret' "$TMP/docker.stdin"; then check "masking: no e-mail, IP or ping URL in the mail" 0; else check "masking: no e-mail, IP or ping URL in the mail" 1; fi
+if grep -q '\[email\]' "$TMP/docker.stdin" && grep -q '\[ip\]' "$TMP/docker.stdin"; then check "masking: placeholders present" 0; else check "masking: placeholders present" 1; fi
+if ! grep -qx 'line 1' "$TMP/docker.stdin"; then check "tail: old lines are cut" 0; else check "tail: old lines are cut" 1; fi
 
 # 4. exit code is passed through
 for code in 1 2 42 255; do
     reset
     "$SUT" demo "$TMP/job.log" -- bash -c "exit $code"; rc=$?
-    [[ "$rc" -eq "$code" ]]; check "exit code $code passed through" $?
+    if [[ "$rc" -eq "$code" ]]; then check "exit code $code passed through" 0; else check "exit code $code passed through" 1; fi
 done
 
 # 5. healthcheck ping: after success only, optional, never changes the exit code
 reset
 "$SUT" backup "$TMP/job.log" -- true
-[[ ! -f "$TMP/curl.args" ]]; check "ping: URL unset -> no ping" $?
+if [[ ! -f "$TMP/curl.args" ]]; then check "ping: URL unset -> no ping" 0; else check "ping: URL unset -> no ping" 1; fi
 reset
 HEALTHCHECK_PING_URL_BACKUP=https://hc-ping.com/test-uuid "$SUT" backup "$TMP/job.log" -- true
-grep -q 'hc-ping.com/test-uuid' "$TMP/curl.args" && grep -q -- '-m 10' "$TMP/curl.args"; check "ping: sent after success with a timeout" $?
+if grep -q 'hc-ping.com/test-uuid' "$TMP/curl.args" && grep -q -- '-m 10' "$TMP/curl.args"; then check "ping: sent after success with a timeout" 0; else check "ping: sent after success with a timeout" 1; fi
 reset
 HEALTHCHECK_PING_URL_BACKUP=https://hc-ping.com/test-uuid "$SUT" backup "$TMP/job.log" -- bash -c 'exit 5'; rc=$?
-[[ ! -f "$TMP/curl.args" && "$rc" -eq 5 && "$(mails)" -eq 1 ]]; check "ping: failure -> mail, no ping" $?
+if [[ ! -f "$TMP/curl.args" && "$rc" -eq 5 && "$(mails)" -eq 1 ]]; then check "ping: failure -> mail, no ping" 0; else check "ping: failure -> mail, no ping" 1; fi
 reset
 HEALTHCHECK_PING_URL_BACKUP=https://hc-ping.com/test-uuid STUB_CURL_RC=22 "$SUT" backup "$TMP/job.log" -- true; rc=$?
-[[ "$rc" -eq 0 && "$(mails)" -eq 0 ]]; check "ping: failed ping leaves a successful job successful" $?
-! grep -q 'test-uuid' "$TMP/job.log"; check "ping: URL never written to the log" $?
+if [[ "$rc" -eq 0 && "$(mails)" -eq 0 ]]; then check "ping: failed ping leaves a successful job successful" 0; else check "ping: failed ping leaves a successful job successful" 1; fi
+if ! grep -q 'test-uuid' "$TMP/job.log"; then check "ping: URL never written to the log" 0; else check "ping: URL never written to the log" 1; fi
 
 # 6. usage error
-"$SUT" demo >/dev/null 2>&1; [[ $? -eq 64 ]]; check "usage: missing args -> 64" $?
+"$SUT" demo >/dev/null 2>&1; rc=$?
+if [[ "$rc" -eq 64 ]]; then check "usage: missing args -> 64" 0; else check "usage: missing args -> 64" 1; fi
 
-[[ "$fails" -eq 0 ]] && echo "all passed" || { echo "$fails failed"; exit 1; }
+if [[ "$fails" -eq 0 ]]; then echo "all passed"; else echo "$fails failed"; exit 1; fi
