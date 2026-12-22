@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+    # labeled/unlabeled/edited so that `board-approved` and a fixed PR title
+    # re-run the repo-rules job without a new push.
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
   push:
     branches: [main, v2-dev]
   # Manual re-run. Without this the only way to get a verdict is to push,
@@ -9,6 +12,33 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Machine-checkable repo rules (CLAUDE.md files). Stdlib-only Python, no
+  # secrets, plain `pull_request` (never `pull_request_target`).
+  repo-rules:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Unit tests of the checker
+        run: python3 -m unittest scripts/ci/test_check_repo_rules.py
+      - name: Check the PR against the repo rules
+        env:
+          # Untrusted text goes through env, never interpolated into the script.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 scripts/ci/check_repo_rules.py \
+            --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --title "$PR_TITLE" --labels "$PR_LABELS"
+
   api:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: api } }
