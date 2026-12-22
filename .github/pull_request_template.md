@@ -18,3 +18,14 @@ CI (`repo-rules`) controleert al: commit-stijl, verboden paden, security-notitie
 - [ ] SSR-pagina's werken zonder JavaScript.
 - [ ] Er zit geen PII (e-mail, IP) in de logs.
 - [ ] Nieuwe tile-properties: `test_tiles_content.py` en de tippecanoe-groottes zijn opnieuw gecontroleerd (of: n.v.t.).
+
+## Zichtbare wijziging? Dan ook de QA-checklist (Amy)
+Volledige lijst: Paperclip-document `qa-checklist` bij NIN-55. Alleen op beta, nooit op productie. Samenvatting:
+
+- [ ] Beta draait precies deze commit; resultaat per punt pass / fail / niet getest.
+- [ ] Console schoon en geen mislukte requests; `/`, `/map`, een landpagina en `/login` geven 200.
+- [ ] Telefoonviewport (Pixel 7, 412x915): geen horizontale scroll, niets afgekapt.
+- [ ] Lighthouse-budget gehaald: LCP < 2,0 s, CLS < 0,05, TBT < 100 ms (anders: vergelijk met `main` op beta).
+- [ ] Betalende gebruiker (Paddle-sandbox) ziet geen ads of affiliate-blokken, ook niet zonder JS.
+- [ ] Bij een bugfix: regressietest aanwezig.
+- [ ] Screenshots (desktop, mobiel, zonder JS) en meetwaarden in het issue en in deze PR.
