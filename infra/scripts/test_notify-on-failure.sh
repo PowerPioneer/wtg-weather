@@ -50,12 +50,18 @@ reset
 # shellcheck disable=SC2016 # the single-quoted script is meant for the inner bash
 "$SUT" demo "$TMP/job.log" -- bash -c '
   for i in $(seq 1 60); do echo "line $i"; done
+  echo "pg_dump at 10:29:43 done 2026-12-22 10:29:43,123 INFO"
+  echo "full 2001:0db8:0000:0000:0000:0000:0000:0001 and loopback ::1"
   echo "user alice@example.com from 203.0.113.9 and 2001:db8::1 failed"
   echo "ping https://hc-ping.com/abc-secret failed"
   exit 3'
 if ! grep -qE 'alice@example.com|203\.0\.113\.9|2001:db8|abc-secret' "$TMP/docker.stdin"; then check "masking: no e-mail, IP or ping URL in the mail" 0; else check "masking: no e-mail, IP or ping URL in the mail" 1; fi
 if grep -q '\[email\]' "$TMP/docker.stdin" && grep -q '\[ip\]' "$TMP/docker.stdin"; then check "masking: placeholders present" 0; else check "masking: placeholders present" 1; fi
 if ! grep -qx 'line 1' "$TMP/docker.stdin"; then check "tail: old lines are cut" 0; else check "tail: old lines are cut" 1; fi
+
+if grep -qF 'pg_dump at 10:29:43 done 2026-12-22 10:29:43,123 INFO' "$TMP/docker.stdin"; then check "masking: clock times survive" 0; else check "masking: clock times survive" 1; fi
+if ! grep -qE '2001:0db8|::1' "$TMP/docker.stdin"; then check "masking: full and short IPv6 hidden" 0; else check "masking: full and short IPv6 hidden" 1; fi
+if grep -q 'START demo' "$TMP/job.log"; then check "log: START line written" 0; else check "log: START line written" 1; fi
 
 # 4. exit code is passed through
 for code in 1 2 42 255; do

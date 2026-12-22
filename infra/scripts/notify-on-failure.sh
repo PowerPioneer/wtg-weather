@@ -13,7 +13,8 @@
 # failure is the double alert this script exists to avoid.
 #
 # PII: e-mail addresses and IPv4/IPv6 addresses are masked in the log tail
-# before sending, on top of the repo rule that logs carry no personal data.
+# before sending (IPv6 only when it has 8 groups or a `::`, so 10:29:43 clock
+# times survive), on top of the repo rule that logs carry no personal data.
 #
 # Healthchecks (dead-man's switch): after exit code 0 ONLY, GETs the URL in
 # HEALTHCHECK_PING_URL_<NAME> (NAME upper-cased, non-alphanumerics -> "_", e.g.
@@ -40,6 +41,7 @@ shift 3
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 COMPOSE="${COMPOSE:-docker compose}"
 
+log "START $NAME" >>"$LOGFILE"
 "$@" >>"$LOGFILE" 2>&1
 rc=$?
 
@@ -74,7 +76,8 @@ mask() {
         -e 's#https?://hc-ping\.com/[^[:space:]]*#[healthcheck-url]#g' \
         -e 's#[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}#[email]#g' \
         -e 's#\b([0-9]{1,3}\.){3}[0-9]{1,3}\b#[ip]#g' \
-        -e 's#\b([0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}\b#[ip]#g'
+        -e 's#\b([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b#[ip]#g' \
+        -e 's#(\b([0-9A-Fa-f]{1,4}:){1,7}|:):([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){0,6})?#[ip]#g'
 }
 
 log "ERROR: $NAME exited $rc" >>"$LOGFILE"
