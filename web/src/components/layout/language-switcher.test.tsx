@@ -1,9 +1,14 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LanguageSwitcher } from "./language-switcher";
 
 describe("LanguageSwitcher", () => {
+  afterEach(() => {
+    vi.doUnmock("@/lib/i18n/locales");
+    vi.resetModules();
+  });
+
   it("renders nothing with one enabled locale and the flag off", () => {
     const { container } = render(<LanguageSwitcher showAll={false} />);
     expect(container).toBeEmptyDOMElement();
@@ -38,6 +43,5 @@ describe("LanguageSwitcher", () => {
     expect(link).toHaveAttribute("hreflang", "es");
     expect(link.tagName).toBe("A");
     expect(screen.queryByRole("link", { name: "English" })).toBeNull();
-    vi.doUnmock("@/lib/i18n/locales");
   });
 });
