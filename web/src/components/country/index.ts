@@ -11,3 +11,4 @@ export { PlanCta } from "./plan-cta";
 export { MonthHero } from "./month-hero";
 export { MonthStats } from "./month-stats";
 export { MonthPager } from "./month-pager";
+export { RelatedLinks, buildRelatedLinks, POPULAR_DESTINATIONS } from "./related-links";

@@ -17,6 +17,7 @@ import {
   PlanCta,
   RegionMonthTable,
   RelatedCountries,
+  RelatedLinks,
   recommendableRelated,
   RegionAdvisoryNotice,
   SafetySection,
@@ -141,7 +142,8 @@ export default async function CountrySlugPage({
 
   if (isMonthSlug(slug)) {
     const related = await recommendableRelated(data.related);
-    return <MonthView country={data} month={slug} related={related} />;
+    const published = new Set((await routableCountries()).map((c) => c.slug));
+    return <MonthView country={data} month={slug} related={related} published={published} />;
   }
   const region = findRegion(data, slug);
   if (region) return <RegionView country={data} region={region} />;
@@ -154,10 +156,12 @@ function MonthView({
   country,
   month,
   related,
+  published,
 }: {
   country: CountryData;
   month: MonthSlug;
   related: readonly RelatedCountry[];
+  published: ReadonlySet<string>;
 }) {
   const idx = monthIndex(month);
   const monthName = MONTH_NAMES[month];
@@ -191,6 +195,7 @@ function MonthView({
     <>
       <PageHeader />
       <main className="flex-1">
+        <RelatedLinks country={country} month={month} related={related} published={published} />
         <MonthHero
           country={country}
           month={month}
