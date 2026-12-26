@@ -11,6 +11,7 @@ import {
   PlanCta,
   RegionMonthTable,
   RelatedCountries,
+  RelatedLinks,
   recommendableRelated,
   SafetySection,
 } from "@/components/country";
@@ -56,6 +57,7 @@ export default async function CountryPage({
   const data = await getCountry(country);
   if (!data) notFound();
   const related = await recommendableRelated(data.related);
+  const published = new Set((await routableCountries()).map((c) => c.slug));
 
   return (
     <>
@@ -73,6 +75,7 @@ export default async function CountryPage({
           </nav>
         </div>
 
+        <RelatedLinks country={data} related={related} published={published} />
         <CountryHero country={data} />
         <BestMonths country={data} />
         <ClimateGrid country={data} />
