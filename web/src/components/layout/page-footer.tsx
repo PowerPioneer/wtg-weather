@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { LanguageSwitcher } from "./language-switcher";
+
 /**
  * Site footer. Data-source attribution belongs here because every page that
  * renders ERA5 numbers or advisory levels has to link back to the source —
@@ -30,6 +32,7 @@ export function PageFooter() {
           <Link href="/refunds" className="hover:text-text">Refunds</Link>
           <Link href="/contact" className="hover:text-text">Contact</Link>
         </div>
+        <LanguageSwitcher />
       </div>
     </footer>
   );
