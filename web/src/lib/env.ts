@@ -32,6 +32,11 @@ export const INTERNAL_API_URL =
 // for a `pnpm dev` with no API running.
 export const USE_MOCK_DATA = process.env.WTG_USE_MOCK_DATA === "1";
 
+// Beta-only: show the footer language switcher (and "coming soon" locales)
+// even with a single enabled locale. Build-time (`NEXT_PUBLIC_*`); unset in
+// production.
+export const LANG_SWITCHER_FLAG = set(process.env.NEXT_PUBLIC_WTG_LANG_SWITCHER) === "1";
+
 // ─── Observability & analytics ───────────────────────────────────────
 //
 // GlitchTip DSN (Sentry-protocol compatible). Two DSNs — web (client-side,

@@ -56,30 +56,3 @@ export function localizedPath(path: string, locale: Locale): string {
   const clean = pathname.replace(/^\/+/, "").replace(/\/+$/, "");
   return `${prefix}${clean ? `/${clean}` : ""}${rest}`;
 }
-
-/**
- * Pick the best enabled locale for an Accept-Language header. Pure helper for
- * later use; deliberately not wired into anything (no auto-redirects).
- */
-export function negotiateLocale(
-  acceptLanguage: string | null | undefined,
-  enabled: readonly LocaleConfig[] = enabledLocales(),
-): Locale {
-  if (!acceptLanguage) return DEFAULT_LOCALE;
-  const wanted = acceptLanguage
-    .split(",")
-    .map((part, index) => {
-      const [tag = "", ...params] = part.trim().split(";");
-      const q = params.map((p) => /^\s*q=([\d.]+)\s*$/.exec(p)?.[1]).find(Boolean);
-      const weight = q === undefined ? 1 : Number(q);
-      return { tag: tag.trim().toLowerCase(), weight, index };
-    })
-    .filter((w) => w.tag !== "" && w.tag !== "*" && Number.isFinite(w.weight) && w.weight > 0)
-    .sort((a, b) => b.weight - a.weight || a.index - b.index);
-  for (const { tag } of wanted) {
-    const base = tag.split("-")[0];
-    const hit = enabled.find((l) => l.code === base);
-    if (hit) return hit.code;
-  }
-  return DEFAULT_LOCALE;
-}

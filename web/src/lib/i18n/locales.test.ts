@@ -8,7 +8,6 @@ import {
   allLocales,
   enabledLocales,
   localizedPath,
-  negotiateLocale,
 } from "./locales";
 
 describe("locale config", () => {
@@ -63,21 +62,5 @@ describe("localizedPath", () => {
     expect(localizedPath("/peru?unit=f", "es")).toBe("/es/peru?unit=f");
     expect(localizedPath("/?a=1&b=2", "es")).toBe("/es?a=1&b=2");
     expect(localizedPath("/terms#data", "zh")).toBe("/zh/terms#data");
-  });
-});
-
-describe("negotiateLocale", () => {
-  const all = allLocales();
-  it("falls back to English when only English is enabled", () => {
-    expect(negotiateLocale("es,zh;q=0.8")).toBe("en");
-  });
-  it("picks the highest-weighted enabled locale", () => {
-    expect(negotiateLocale("zh-CN,es;q=0.9,en;q=0.5", all)).toBe("zh");
-    expect(negotiateLocale("en;q=0.4,es;q=0.9", all)).toBe("es");
-  });
-  it("handles empty and wildcard input", () => {
-    expect(negotiateLocale(null, all)).toBe("en");
-    expect(negotiateLocale("*", all)).toBe("en");
-    expect(negotiateLocale("es;q=0", all)).toBe("en");
   });
 });

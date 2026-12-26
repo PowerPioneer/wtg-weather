@@ -93,9 +93,12 @@ describe("page footer", () => {
     expect(screen.queryByRole("navigation", { name: "Language" })).toBeNull();
   });
 
-  it("shows the switcher in the footer when the beta flag is set", () => {
+  it("shows the switcher in the footer when the beta flag is set", async () => {
+    // The flag is read once at module load (lib/env.ts), so re-import.
     vi.stubEnv("NEXT_PUBLIC_WTG_LANG_SWITCHER", "1");
-    render(<PageFooter />);
+    vi.resetModules();
+    const { PageFooter: BetaFooter } = await import("./page-footer");
+    render(<BetaFooter />);
     const nav = screen.getByRole("navigation", { name: "Language" });
     expect(screen.getByRole("contentinfo")).toContainElement(nav);
   });

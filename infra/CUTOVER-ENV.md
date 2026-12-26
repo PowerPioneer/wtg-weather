@@ -29,6 +29,8 @@ to open a checkout when the environment and the token disagree.
 | `NEXT_PUBLIC_PADDLE_ENV` | `production` | **build** | No default. Must be exactly `production`; the code cross-checks it against the token. |
 | `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | `live_…` | **build** | Client-side token from the live dashboard. A `test_…` token with `production` refuses to open checkout. |
 
+| `NEXT_PUBLIC_WTG_LANG_SWITCHER` | **unset** | **build** | Beta-only flag that shows the footer language switcher. Must stay unset in production. |
+
 Delete if present: `PADDLE_CHECKOUT_BASE_URL` (Paddle Classic, unused).
 Leave unset: `PADDLE_API_BASE_URL` and `PADDLE_PAYMENT_LINK_URL` — they follow
 `PADDLE_SANDBOX` and `PUBLIC_WEB_ORIGIN`.

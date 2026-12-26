@@ -16,7 +16,7 @@ Planned structure: one JSON file per locale with the same keys as `en.json`. Onl
 
 ## 2. How the language is chosen
 
-The **URL is the language**. English stays at the current addresses (no `/en/`). A future language gets a prefix, e.g. `/es/peru/april`. We do not detect browser language, redirect visitors, store the choice in a cookie or in local storage. The privacy page promises this.
+The **URL is the language**. English stays at the current addresses (no `/en/`). A future language gets a prefix, e.g. `/es/peru/april`. We do not detect browser language, redirect visitors, or store the choice in a cookie. We never use local storage; the privacy page promises this.
 
 ## 3. Proposing a new language
 
@@ -36,6 +36,7 @@ The **URL is the language**. English stays at the current addresses (no `/en/`).
 
 - The four score words **Perfect match / Good option / Acceptable / Avoid** need one agreed translation per language, decided before anything else is translated. Use the same word everywhere (badge, tooltip, map legend).
 - **Never turn them into a number**, percentage or "x/100". The 0–100 score is internal only.
+- Agree the short badge forms too (the compact labels used in tight spaces), not just the full phrases.
 - "Avoid" is also a safety-advisory idea: keep it clear and not softer than the English.
 - Keep units (°C/°F, mm/inches) following the visitor's unit choice, not the language.
 - Brand name and data-source names (ECMWF ERA5) are not translated.
