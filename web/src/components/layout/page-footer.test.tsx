@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   appRoutes,
@@ -71,6 +71,7 @@ describe("app route table", () => {
 });
 
 describe("page footer", () => {
+  afterEach(() => vi.unstubAllEnvs());
   const source = sourceOf("page-footer.tsx");
   const hrefs = internalHrefsInSource(source);
 
@@ -86,6 +87,21 @@ describe("page footer", () => {
       expect(routeExists(href)).toBe(true);
     },
   );
+
+  it("shows no language switcher in production config", () => {
+    render(<PageFooter />);
+    expect(screen.queryByRole("navigation", { name: "Language" })).toBeNull();
+  });
+
+  it("shows the switcher in the footer when the beta flag is set", async () => {
+    // The flag is read once at module load (lib/env.ts), so re-import.
+    vi.stubEnv("NEXT_PUBLIC_WTG_LANG_SWITCHER", "1");
+    vi.resetModules();
+    const { PageFooter: BetaFooter } = await import("./page-footer");
+    render(<BetaFooter />);
+    const nav = screen.getByRole("navigation", { name: "Language" });
+    expect(screen.getByRole("contentinfo")).toContainElement(nav);
+  });
 
   it("credits the sources the pipeline actually uses, not ReliefWeb", () => {
     // Asserted on the rendered output rather than the source, because the

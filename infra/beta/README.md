@@ -11,6 +11,7 @@ Skill/runbook: `wtg-beta-env`. Reachable on LAN/Tailscale only, plain HTTP, neve
 VM, `agent` user and key already exist. Create `.env.beta` from `.env.example` with **fresh** values (never copy production's):
 - `openssl rand -hex 32` for `POSTGRES_PASSWORD`, `SESSION_SECRET`, `TILE_SIGNING_SECRET`, `REVALIDATE_SECRET`, `PADDLE_WEBHOOK_SECRET`; `POSTGRES_USER` any name.
 - Paddle **sandbox** only: `PADDLE_API_KEY`, `PADDLE_PRICE_CONSUMER_PREMIUM`, `PADDLE_PRICE_AGENCY_STARTER`, `PADDLE_PRICE_AGENCY_PRO`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`; `PADDLE_SANDBOX=true`, `NEXT_PUBLIC_PADDLE_ENV=sandbox`.
+- `NEXT_PUBLIC_WTG_LANG_SWITCHER=1` is set for you by `compose.beta.yml` as a **build** arg (not runtime), so the footer language switcher is visible on beta. Rebuild the web image to change it.
 - `NEXT_PUBLIC_APP_ENV=beta`; `BETA_HTTP_PORT` optional; `BETA_BIND_IP=<beta-tailscale-ip>` (required; Caddy binds only there). The override pins `ENVIRONMENT=dev`, `EMAIL_PROVIDER=console` and Paddle sandbox itself; no `BUNNY_TOKEN_KEY`; GlitchTip/Plausible/PostHog vars empty; `CADDY_BASICAUTH_HASH` any placeholder.
 - `PUBLIC_WEB_ORIGIN`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_CDN_URL` all `http://<beta-tailscale-ip>:8080` (tiles come from Caddy on the same origin). 
 - Google OAuth vars empty (no sign-in with Google on beta).

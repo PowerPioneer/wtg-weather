@@ -31,6 +31,8 @@ services:
     build:
       args:
         NEXT_PUBLIC_PADDLE_ENV: sandbox
+        # Build-time flag: shows the footer language switcher on beta only.
+        NEXT_PUBLIC_WTG_LANG_SWITCHER: "1"
     environment:
       GLITCHTIP_DSN_WEB: ""
       NEXT_PUBLIC_PADDLE_ENV: sandbox
